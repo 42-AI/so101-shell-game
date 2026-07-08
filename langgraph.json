@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "robotical_agent": "./agent/graph.py:react_graph"
+  },
+  "env": ".env"
+}
