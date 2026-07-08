@@ -2,6 +2,7 @@
 
 from openai import OpenAI
 import streamlit as st
+import os
 
 st.link_button("Check the code here", "https://github.com/42-AI/robotical")
 st.image("assets/assistant.png", width=100)
@@ -12,8 +13,11 @@ client = OpenAI(
     base_url="https://url/v1"
 )
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ASSETS_DIR = os.path.join(BASE_DIR, "..", "assets")
+
 AVATARS = {
-    "assistant": "assets/assistant.png",
+    "assistant": os.path.join(ASSETS_DIR, "assistant.png"),
     "user": "🧑",
 }
 
