@@ -1,7 +1,11 @@
 {
   "dependencies": ["."],
   "graphs": {
-    "robotical_agent": "./agent/graph.py:react_graph"
+    "simple_graph_agent": "./agent/learning/simple_graph.py:graph",
+    "chain_agent": "./agent/learning/chain.py:graph",
+    "router_agent": "./agent/learning/router.py:graph",
+    "react_agent": "./agent/learning/agent.py:graph",
+    "memory_agent": "./agent/learning/memory.py:graph"
   },
   "env": ".env"
 }
