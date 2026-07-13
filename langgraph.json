@@ -5,7 +5,7 @@
     "chain_agent": "./agent/learning/chain.py:graph",
     "router_agent": "./agent/learning/router.py:graph",
     "react_agent": "./agent/learning/agent.py:graph",
-    "memory_agent": "./agent/learning/memory.py:graph"
+    "trim_agent": "./agent/learning/trim_filter.py:graph"
   },
   "env": ".env"
 }
