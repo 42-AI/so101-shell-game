@@ -1,11 +1,7 @@
 {
   "dependencies": ["."],
   "graphs": {
-    "simple_graph_agent": "./agent/learning/simple_graph.py:graph",
-    "chain_agent": "./agent/learning/chain.py:graph",
-    "router_agent": "./agent/learning/router.py:graph",
-    "react_agent": "./agent/learning/agent.py:graph",
-    "trim_agent": "./agent/learning/trim_filter.py:graph"
+    "agent": "./agent/learning/agent.py:graph"
   },
   "env": ".env"
 }

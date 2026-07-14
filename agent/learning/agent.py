@@ -72,3 +72,4 @@ if __name__ == "__main__":
     result = graph.invoke({"messages": messages})
     for m in result["messages"]:
         m.pretty_print()
+
