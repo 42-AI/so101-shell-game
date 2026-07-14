@@ -1,0 +1,5 @@
+__pycache__
+.venv
+yolo26n.pt
+project.pdf
+.DS_Store
