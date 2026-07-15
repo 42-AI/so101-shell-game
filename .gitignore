@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 agent/learning/*.png
 *.db
+yolo26n.pt
+project.pdf
+.DS_Store
