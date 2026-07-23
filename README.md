@@ -1,6 +1,6 @@
 # LeRobot SO100 
 
-This project was made by *Zihang*, *Vannessa* and *Débora* with *42 Artifical Intelligence*.
+This project was made by *Zihang*, *Vanessa* and *Débora* with *42 Artifical Intelligence*.
 
 The goal is to make an **AI agent** that can do a given task, like moving objects with a robotic arm, and adapt the task to the environment.
 
