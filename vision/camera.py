@@ -1,13 +1,23 @@
 import cv2
 import numpy as np
+import time
 
 class OpenCVCamera:
     def __init__(self, camera_index: int = 0) -> None:
         self.camera_index = camera_index
-        self.cap = cv2.VideoCapture(camera_index)
+        self.camera_index = camera_index
+        self.cap = cv2.VideoCapture(camera_index, cv2.CAP_V4L2)
+
+        self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"YUYV"))
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
         if not self.cap.isOpened():
             raise RuntimeError(f"Cannot open camera index {camera_index}")
+
+        time.sleep(0.5)
+        for _ in range(5):
+            self.cap.read()
 
     def read(self) -> np.ndarray:
         ret, frame = self.cap.read()
