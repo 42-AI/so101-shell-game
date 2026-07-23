@@ -17,7 +17,7 @@ camera_image_path = os.environ.get("CAMERA_IMAGE_PATH")
 camera = (
     StaticImageCamera(camera_image_path)
     if camera_image_path
-    else OpenCVCamera(camera_index=1)
+    else OpenCVCamera(camera_index=2)
 )
 detector = Detector(model_path="yolo26n.pt", conf_threshold=0.5)
 
