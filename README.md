@@ -1,10 +1,14 @@
 # LeRobot SO100 
 
+This project was made by *Zihang*, *Vannessa* and *Débora* with *42 Artifical Intelligence*.
+
+The goal is to make an **AI agent** that can do a given task, like moving objects with a robotic arm, and adapt the task to the environment.
+
 ## Requirements
 
 ### Venv
 
-You need to create a virtual environment with conda.
+You need to create and activate a virtual environment with conda.
 
 ```bash
 conda activate lerobot
@@ -60,7 +64,7 @@ lerobot-calibrate
     --robot.id=magnus_leader
 ```
 
-# Teleoperate
+## Teleoperate
 
 You can then run the teleoperation:
 
@@ -73,3 +77,15 @@ lerobot-teleoperate
     --teleop.port=[leader_port]
     --teleop.id=magnus_leader
 ```
+
+## AI agent
+
+You can run the chatbot agent with the command:
+
+
+```bash
+uv run streamlit run ui/chat_interface.py 
+```
+
+Now, you need to open the localhost and you can talk to the agent.
+For example, you can ask him "What do you see?".
