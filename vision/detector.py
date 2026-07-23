@@ -19,7 +19,7 @@ class Detector:
         self.calibrator = calibrator
 
     def detect(self, frame: np.ndarray) -> Scene:
-        results = self.model(frame, verbose=False)
+        results = self.model(frame, verbose=False, device="cpu") # change to cpu when error during task perceive
         objects: list[SceneObject] = []
         object_index = 1
         for result in results:
