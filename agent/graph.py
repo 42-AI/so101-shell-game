@@ -60,6 +60,8 @@ def format_scene(scene: dict) -> str:
 def perceive(state: AgentState) -> dict:
     frame = camera.read()
     scene = detector.detect(frame)
+    if detector.is_black_screen(frame):
+        return {"scene": scene.to_dict(), "messages": SystemMessage(content="the screen is black")}
     return {"scene": scene.to_dict()}
 
 def assistant(state: AgentState) -> dict:

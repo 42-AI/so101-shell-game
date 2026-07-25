@@ -1,4 +1,5 @@
 from typing import Optional
+import cv2
 
 import numpy as np
 from ultralytics import YOLO
@@ -17,6 +18,10 @@ class Detector:
         self.model = YOLO(model_path)
         self.confidence_threshold = conf_threshold
         self.calibrator = calibrator
+
+    def is_black_screen(self, frame: np.ndarray):
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        return np.mean(gray) < 20
 
     def detect(self, frame: np.ndarray) -> Scene:
         results = self.model(frame, verbose=False, device="cpu") # change to cpu when error during task perceive
