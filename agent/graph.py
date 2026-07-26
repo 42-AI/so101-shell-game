@@ -62,7 +62,7 @@ def perceive(state: AgentState) -> dict:
     scene = detector.detect(frame)
     if detector.is_black_screen(frame):
         return {"scene": scene.to_dict(), "messages": SystemMessage(content="the screen is black")}
-    return {"scene": scene.to_dict()}
+    return {"scene": scene.to_dict(), "messages": SystemMessage(content="the screen is NOT black")}
 
 def assistant(state: AgentState) -> dict:
     system_message = SystemMessage(
