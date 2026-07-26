@@ -12,6 +12,7 @@ load_dotenv()
 st.link_button("Check the code here", "https://github.com/42-AI/robotical")
 st.image("assets/assistant.png", width=100)
 st.title("Hi ! What do you want me to do ?")
+st.button("STOP", icon="🚨", type="primary")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(BASE_DIR, "..", "assets")
