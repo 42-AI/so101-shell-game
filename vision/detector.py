@@ -24,7 +24,12 @@ class Detector:
         return np.mean(gray) < 20
 
     def detect(self, frame: np.ndarray) -> Scene:
-        results = self.model(frame, verbose=False, device="cpu") # change to cpu when error during task perceive
+        if args.cpu:
+            results = self.model(frame, verbose=False, device="cpu") # change to cpu when error during task perceive
+            print("cpu")
+        else:
+            results = self.model(frame, verbose=False)
+            print("gpu")
         objects: list[SceneObject] = []
         object_index = 1
         for result in results:
