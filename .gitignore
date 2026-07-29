@@ -1,5 +1,10 @@
-__pycache__
-.venv
+.env
+.langgraph_api/
+__pycache__/
+*.pyc
+.venv/
+agent/learning/*.png
+*.db
 yolo26n.pt
 project.pdf
 .DS_Store
