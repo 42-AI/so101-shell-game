@@ -10,6 +10,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from robot.tools import pick_and_place
 from vision.camera import OpenCVCamera, StaticImageCamera
 from vision.detector import Detector
+from config_args import args
 
 load_dotenv()
 
@@ -17,7 +18,7 @@ camera_image_path = os.environ.get("CAMERA_IMAGE_PATH")
 camera = (
     StaticImageCamera(camera_image_path)
     if camera_image_path
-    else OpenCVCamera(camera_index=2)
+    else OpenCVCamera(camera_index=args.camera_index)
 )
 detector = Detector(model_path="yolo26n.pt", conf_threshold=0.5)
 
