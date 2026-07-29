@@ -41,10 +41,12 @@ if prompt := st.chat_input("What is up?"):
 
     with st.chat_message("assistant", avatar=AVATARS["assistant"]):
         with st.spinner("Thinking..."):
-            config = {"configurable": {"thread_id": st.session_state.thread_id}}
+            id = st.session_state.thread_id
+            config = {"configurable": {"thread_id": id}}
             result = graph.invoke(
                 {"messages": [HumanMessage(content=prompt)]}, config
             )
         response = result["messages"][-1].content
         st.markdown(response)
-    st.session_state.messages.append({"role": "assistant", "content": response})
+    message = {"role": "assistant", "content": response}
+    st.session_state.messages.append(message)

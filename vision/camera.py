@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 import time
 
+
 class OpenCVCamera:
     def __init__(self, camera_index: int = 0) -> None:
         self.camera_index = camera_index
@@ -27,6 +28,7 @@ class OpenCVCamera:
 
     def release(self) -> None:
         self.cap.release()
+
 
 class StaticImageCamera:
     def __init__(self, image_path: str) -> None:

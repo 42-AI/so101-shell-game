@@ -6,6 +6,7 @@ from ultralytics import YOLO
 
 from vision.calibration import HomographyCalibrator
 from vision.scene import Scene, SceneObject
+from config_args import args
 
 
 class Detector:
@@ -25,7 +26,7 @@ class Detector:
 
     def detect(self, frame: np.ndarray) -> Scene:
         if args.cpu:
-            results = self.model(frame, verbose=False, device="cpu") # change to cpu when error during task perceive
+            results = self.model(frame, verbose=False, device="cpu")
             print("cpu")
         else:
             results = self.model(frame, verbose=False)

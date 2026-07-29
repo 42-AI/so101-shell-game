@@ -26,25 +26,29 @@ tools = [pick_and_place]
 llm = ChatGroq(model="qwen/qwen3.6-27b")
 llm_with_tools = llm.bind_tools(tools)
 
-SYSTEM_PROMPT = """You are a helpful assistant controlling an SO-100/SO-101 robotic \
-arm that can pick up objects on a table and place them somewhere else.
+SYSTEM_PROMPT = """You are a helpful assistant controlling \
+an SO-100/SO-101 robotic arm that can pick up objects on a \
+table and place them somewhere else. \
 
-You are given the list of objects currently detected on the table (with an id, a \
-label, a pixel position, and a detection confidence). Use these ids when calling \
-the pick_and_place tool.
+You are given the list of objects currently detected on the \
+table (with an id, a label, a pixel position, and a detection \
+confidence). Use these ids when calling the pick_and_place tool. \
 
 Rules:
 - If the user's request could match more than one detected object (e.g. two \
 objects with the same label), do NOT guess. Ask a short clarifying question \
-instead, using the objects' positions to help the user disambiguate (e.g. left \
-vs right based on x pixel coordinate).
-- If the user asks to stop, cancel, or change the target, do not call the tool; \
-acknowledge and, if they gave a new target, resolve it against the current scene.
+instead, using the objects' positions to help the user disambiguate (e.g. \
+left vs right based on x pixel coordinate). \
+- If the user asks to stop, cancel, or change the target, do not call \
+the tool; acknowledge and, if they gave a new target, resolve it against \
+the current scene. \
 - Only call pick_and_place once the target object is unambiguous.
 """
 
+
 class AgentState(MessagesState):
     scene: dict
+
 
 def format_scene(scene: dict) -> str:
     objects = scene.get("objects", [])
@@ -58,12 +62,19 @@ def format_scene(scene: dict) -> str:
         )
     return "\n".join(lines)
 
+
 def perceive(state: AgentState) -> dict:
     frame = camera.read()
     scene = detector.detect(frame)
     if detector.is_black_screen(frame):
-        return {"scene": scene.to_dict(), "messages": SystemMessage(content="the screen is black")}
-    return {"scene": scene.to_dict(), "messages": SystemMessage(content="the screen is NOT black")}
+        content = "the screen is black"
+        message = SystemMessage(content=content)
+        result = {"scene": scene.to_dict(), "messages": message}
+        return result
+    content = "the screen is NOT black"
+    message = SystemMessage(content=content)
+    return {"scene": scene.to_dict(), "messages": message}
+
 
 def assistant(state: AgentState) -> dict:
     system_message = SystemMessage(
@@ -72,6 +83,7 @@ def assistant(state: AgentState) -> dict:
     response = llm_with_tools.invoke([system_message] + state["messages"])
     return {"messages": [response]}
 
+
 builder = StateGraph(AgentState)
 builder.add_node("perceive", perceive)
 builder.add_node("assistant", assistant)
@@ -79,11 +91,13 @@ builder.add_node("robot", ToolNode(tools))
 
 builder.add_edge(START, "perceive")
 builder.add_edge("perceive", "assistant")
-builder.add_conditional_edges("assistant", tools_condition, {"tools": "robot", END: END})
+tools = {"tools": "robot", END: END}
+builder.add_conditional_edges("assistant", tools_condition, tools)
 builder.add_edge("robot", "assistant")
 
 memory = MemorySaver()
 graph = builder.compile(checkpointer=memory)
 
 if __name__ == "__main__":
-    graph.get_graph().draw_mermaid_png(output_file_path="agent/robot_agent.png")
+    path = "agent/robot_agent.png"
+    graph.get_graph().draw_mermaid_png(output_file_path=path)
