@@ -6,7 +6,7 @@ from ultralytics import YOLO
 
 from vision.calibration import HomographyCalibrator
 from vision.scene import Scene, SceneObject
-from config_args import args
+from config_argparse import args
 
 
 class Detector:

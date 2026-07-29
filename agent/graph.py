@@ -10,7 +10,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from robot.tools import pick_and_place
 from vision.camera import OpenCVCamera, StaticImageCamera
 from vision.detector import Detector
-from config_args import args
+from config_argparse import args
 
 load_dotenv()
 
