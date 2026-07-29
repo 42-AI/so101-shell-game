@@ -84,8 +84,18 @@ You can run the chatbot agent with the command:
 
 
 ```bash
-uv run streamlit run ui/chat_interface.py 
+uv run streamlit run ui/chat_interface.py
 ```
+
+If you want to use the args, you can run this command:
+
+```bash
+uv run streamlit run ui/chat_interface.py -- --cpu
+```
+
+You need to put `--` one time more to tell to streamlit that it is not an argument from streamlit but from our project!
+
+# Do your own tests!
 
 Now, you need to open the localhost and you can talk to the agent.
 For example, you can ask him "What do you see?".
