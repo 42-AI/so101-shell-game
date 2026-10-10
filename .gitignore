@@ -8,3 +8,7 @@ agent/learning/*.png
 yolo26n.pt
 project.pdf
 .DS_Store
+
+data/
+outputs/
+smolvla_pick_cup_new/

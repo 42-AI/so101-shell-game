@@ -1,0 +1,16 @@
+# Dépendances V1 (hors ROS 2, installé séparément par apt).
+#
+#   python3 -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements.txt
+#
+# ATTENTION si tu utilises MoveIt: rclpy et les paquets ROS 2 viennent
+# d'apt, PAS de pip. Crée alors le venv avec --system-site-packages pour
+# que `source /opt/ros/<distro>/setup.bash` reste visible:
+#   python3 -m venv --system-site-packages .venv
+
+numpy>=1.24,<3.0
+opencv-python>=4.8,<5.0
+PyYAML>=6.0
+
+# Tests
+pytest>=7.4
