@@ -23,22 +23,31 @@ camera = (
 detector = Detector(model_path="yolo26n.pt", conf_threshold=0.5)
 
 tools = [pick_and_place]
-llm = ChatGroq(model="qwen/qwen3.6-27b")
+llm = ChatGroq(model="qwen/qwen3.8-27b")
 llm_with_tools = llm.bind_tools(tools)
 
 SYSTEM_PROMPT = """You are a helpful assistant controlling \
-an SO-100/SO-101 robotic arm that can pick up objects on a \
-table and place them somewhere else. \
+an SO-100/SO-101 robotic arm that runs trained policies to manipulate \
+cups on a table. \
 
 You are given the list of objects currently detected on the \
 table (with an id, a label, a pixel position, and a detection \
-confidence). Use these ids when calling the pick_and_place tool. \
+confidence). Use it to understand the scene. \
+
+Available tasks for the pick_and_place tool:
+- "left_cup": pick up the cup on the left and put it down.
+- "middle_cup": pick up the cup in the middle and put it down.
+- "right_cup": pick up the cup on the right and put it down.
 
 Rules:
-- If the user's request could match more than one detected object (e.g. two \
-objects with the same label), do NOT guess. Ask a short clarifying question \
-instead, using the objects' positions to help the user disambiguate (e.g. \
-left vs right based on x pixel coordinate). \
+- Map the user's request to one of the tasks above (e.g. "prends la \
+tasse de droite" -> "right_cup"). Left/right is from the camera's \
+point of view: a smaller x pixel coordinate means more to the left, \
+and the middle cup is the one between the other two. \
+- If the request is ambiguous (e.g. "take the cup" while two cups are \
+detected), do NOT guess. Ask a short clarifying question instead. \
+- If the request matches none of the tasks, say so instead of calling \
+the tool. \
 - If the user asks to stop, cancel, or change the target, do not call \
 the tool; acknowledge and, if they gave a new target, resolve it against \
 the current scene. \

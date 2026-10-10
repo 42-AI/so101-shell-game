@@ -1,15 +1,19 @@
 import cv2
 import numpy as np
+import sys
 import time
 
 
 class OpenCVCamera:
     def __init__(self, camera_index: int = 0) -> None:
         self.camera_index = camera_index
-        self.camera_index = camera_index
-        self.cap = cv2.VideoCapture(camera_index, cv2.CAP_V4L2)
+        if sys.platform.startswith("linux"):
+            self.cap = cv2.VideoCapture(camera_index, cv2.CAP_V4L2)
+            self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"YUYV"))
+        else:
+            self.cap = cv2.VideoCapture(camera_index)
 
-        self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"YUYV"))
+
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
