@@ -1,139 +1,162 @@
-lerobot-train \
-  --policy.path=lerobot/smolvla_base \
-  --dataset.repo_id=rbalazs/DamogranAllCupsFinal \
-  --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
-  --batch_size=32 \
-  --steps=30000 \
-  --policy.optimizer_lr=1e-4 \
-  --policy.scheduler_warmup_steps=1000 \
-  --policy.scheduler_decay_steps=30000 \
-  --policy.device=cuda \
-  --policy.use_amp=true \
-  --policy.push_to_hub=true \
-  --policy.repo_id="$HF_REPO" \
-  --num_workers=8 \
-  --save_freq=2500 \
-  --log_freq=100 \
-  --seed=1000 \
-  --output_dir="$OUTPUT_DIR" \
-  --job_name=smolvla_allcups \
-  --wandb.enable=true \
-  --save_checkpoint_to_hub=true \
-  --wandb.disable_artifact=true &
-TRAIN_PID=$!
+# Commandes Magnus (SO101)
 
+Matériel :
+- **Follower** : `/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00`
+- **Leader** : `/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B41532518-if00`
+- **Caméra `front`** : `/dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0`
+- **Caméra `iphone`** : `/dev/video6` (DroidCam)
 
+Les chemins `by-id` ne changent pas quand on rebranche les câbles, contrairement à `/dev/ttyACM*` et `/dev/videoN`.
 
+## À exécuter au tout début
 
-lerobot-rollout \
-  --strategy.type=base \
-  --policy.path=rbalazs/smolvla_allcups \
-  --robot.type=so101_follower \
-  --robot.port=/dev/ttyACM0 \
-  --robot.id=magnus_follower \
-  --robot.cameras="{camera1: {type: opencv, index_or_path: /dev/video4, width: 640, height: 480, fps: 30}, camera2: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
-  --task="Pick up the left cup and put it down" `# ou middle / right` \
-  --duration=60 \
-  --display_data=true
+```bash
+export HF_USER=rbalazs
+hf auth login
+wandb login
+```
 
+## Téléopérer (pour tester les bras)
 
-  lerobot-rollout \
-  --strategy.type=base \
-  --policy.path=rbalazs/smolvla_allcups \
+```bash
+lerobot-teleoperate \
   --robot.type=so101_follower \
   --robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00 \
   --robot.id=magnus_follower \
-  --robot.cameras="{camera1: {type: opencv, index_or_path: /dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, width: 640, height: 480, fps: 30}, camera2: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
-  --task="Pick up the middle cup and put it down" \
-  --duration=20 \
+  --teleop.type=so101_leader \
+  --teleop.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B41532518-if00 \
+  --teleop.id=magnus_leader \
   --display_data=true
+```
 
+## Enregistrer des épisodes
 
+Changer `repo_id`, `root`, `num_episodes` et `single_task` (`left` / `middle` / `right`).
 
-  lerobot-train \
-  --policy.path=lerobot/smolvla_base \
-  --dataset.repo_id=rbalazs/DamogranAllCupsTrim \
-  --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
-  --batch_size=32 \
-  --steps=30000 \
-  --policy.optimizer_lr=1e-4 \
-  --policy.scheduler_warmup_steps=1000 \
-  --policy.scheduler_decay_steps=30000 \
-  --policy.device=cuda \
-  --policy.use_amp=true \
-  --policy.push_to_hub=true \
-  --policy.repo_id=rbalazs/smolvla_allcups \
-  --num_workers=8 \
-  --save_freq=2500 \
-  --log_freq=100 \
-  --seed=1000 \
-  --output_dir=outputs/train/smolvla_allcups \
-  --job_name=smolvla_allcups \
-  --wandb.enable=true \
-  --wandb.disable_artifact=true \
-  --save_checkpoint_to_hub=true
-
-  lerobot-train \
-  --config_path=outputs/train/smolvla_allcups/checkpoints/last/pretrained_model/train_config.json \
-  --resume=true \
-  --save_checkpoint_to_hub=false
-
-
-
-  lerobot-rollout \
-  --strategy.type=episodic \
-  --policy.path=rbalazs/smolvla_allcups \
-  --robot.type=so101_follower \
-  --robot.port=/dev/ttyACM0 \
-  --robot.id=magnus_follower \
-  --robot.cameras="{camera1: {type: opencv, index_or_path: /dev/video4, width: 640, height: 480, fps: 30}, camera2: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
-  --dataset.repo_id=${HF_USER}/rollout_smolvla_allcups \
-  --dataset.single_task="Pick up the left cup and put it down" \
-  --dataset.num_episodes=10 \
-  --dataset.episode_time_s=60 \
-  --dataset.reset_time_s=15 \
-  --display_data=true
-
-
-  La mémoire augmente de façon linéaire : environ 1,6 Go fixes, plus environ 210 Mo par exemple du batch. Le chiffre pour 64 est une extrapolation, pas une mesure, mais la courbe est très régulière. Ça colle avec ton crash : à 11,5 Go, tu étais à peu près aux trois quarts de ce qu'il fallait.
-
-Avec tes 12 Go, le batch 32 passe avec environ 3,5 Go de marge. C'est pour ça que batch 32 avec --accelerator.gradient_accumulation.steps=2 est la bonne option pour avoir un batch effectif de 64. Autre repère utile : à batch 32, un step prenait environ 1,4 s, donc 40 000 micro-steps font à peu près 15 h.
-
-for POS in left middle right; do
-  lerobot-rollout \
-    --strategy.type=episodic \
-    --policy.path=rbalazs/smolvla_allcups \
-    --robot.type=so101_follower \
-    --robot.port=/dev/ttyACM0 \
-    --robot.id=magnus_follower \
-    --robot.cameras="{camera1: {type: opencv, index_or_path: /dev/video4, width: 640, height: 480, fps: 30}, camera2: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
-    --dataset.repo_id=rbalazs/rollout_smolvla_allcups_${POS} \
-    --dataset.single_task="Pick up the ${POS} cup and put it down" \
-    --dataset.num_episodes=10 \
-    --dataset.episode_time_s=60 \
-    --dataset.reset_time_s=15 \
-    --display_data=true
-done
-
-
-
-
+```bash
 lerobot-record \
   --robot.type=so101_follower \
-  --robot.port=/dev/ttyACM0 \
+  --robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00 \
   --robot.id=magnus_follower \
-  --robot.cameras="{front: {type: opencv, index_or_path: 4, width: 640, height: 480, fps: 30}, iphone: {type: opencv, index_or_path: 6, width: 640, height: 480, fps: 30}}" \
+  --robot.cameras="{front: {type: opencv, index_or_path: /dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, width: 640, height: 480, fps: 30}, iphone: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
   --teleop.type=so101_leader \
-  --teleop.port=/dev/ttyACM1 \
+  --teleop.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B41532518-if00 \
   --teleop.id=magnus_leader \
   --display_data=true \
-  --dataset.repo_id="$HF_USER/RightCupLabinno" \
-  --dataset.root="$HOME/.cache/huggingface/lerobot/$HF_USER/RightCupLabinno" \
-  --dataset.num_episodes=30 \
-  --dataset.single_task="Pick up the right cup and put it down" \
+  --dataset.repo_id=${HF_USER}/MonDataset \
+  --dataset.root=$HOME/.cache/huggingface/lerobot/${HF_USER}/MonDataset \
+  --dataset.num_episodes=10 \
+  --dataset.single_task="Pick up the left cup and put it down" \
   --dataset.streaming_encoding=true \
   --dataset.encoder_threads=2 \
   --dataset.episode_time_s=60 \
   --dataset.reset_time_s=60 \
   --resume=false \
   --dataset.push_to_hub=true
+```
+
+Pour ajouter des épisodes à un dataset existant : `--resume=true`. Dans ce cas, `--dataset.num_episodes` est le nombre d'épisodes **ajoutés**, pas le total.
+
+## Push le dataset sur le hub (si oublié)
+
+```bash
+python -c "
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
+ds = LeRobotDataset('rbalazs/MonDataset', root='$HOME/.cache/huggingface/lerobot/rbalazs/MonDataset')
+print('Episodes:', ds.meta.total_episodes)
+ds.push_to_hub()
+"
+```
+
+## Merger des datasets
+
+```bash
+lerobot-edit-dataset \
+  --new_repo_id=${HF_USER}/MonDataset_all \
+  --operation.type=merge \
+  --operation.repo_ids="['rbalazs/MonDataset_1', 'rbalazs/MonDataset_2']" \
+  --push_to_hub=true
+```
+
+## Entraîner SmolVLA
+
+Tout est push sur le hub (policy et checkpoints), donc on peut reprendre l'entraînement plus tard.
+
+```bash
+lerobot-train \
+  --dataset.repo_id=${HF_USER}/MonDataset_all \
+  --policy.path=lerobot/smolvla_base \
+  --policy.device=cuda \
+  --policy.use_amp=true \
+  --policy.scheduler_decay_steps=40000 \
+  --policy.push_to_hub=true \
+  --policy.repo_id=${HF_USER}/smolvla_mamodel \
+  --save_checkpoint_to_hub=true \
+  --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
+  --batch_size=32 \
+  --num_workers=8 \
+  --steps=40000 \
+  --save_freq=5000 \
+  --log_freq=100 \
+  --output_dir=outputs/train/smolvla_mamodel \
+  --job_name=smolvla_mamodel \
+  --wandb.enable=true \
+  --wandb.disable_artifact=true
+```
+
+- Pour fine-tuner un modèle déjà entraîné, remplacer `--policy.path` par ce modèle (ex. `rbalazs/smolvla_allcups`) et réduire `--steps` (ex. 16000).
+- Mémoire GPU : environ 1,6 Go + 210 Mo par élément du batch. Avec 12 Go, `--batch_size=32` passe. Pour un batch effectif de 64, ajouter `--accelerator.gradient_accumulation.steps=2`.
+
+Reprendre un entraînement interrompu :
+
+```bash
+lerobot-train \
+  --config_path=outputs/train/smolvla_mamodel/checkpoints/last/pretrained_model/train_config.json \
+  --resume=true
+```
+
+## Publier un checkpoint sur le hub
+
+Pour utiliser le chemin du hub dans `lerobot-rollout` :
+
+```bash
+hf upload ${HF_USER}/smolvla_mamodel outputs/train/smolvla_mamodel/checkpoints/last/pretrained_model . \
+  --commit-message "SmolVLA - last checkpoint"
+```
+
+## Inférence
+
+```bash
+lerobot-rollout \
+  --strategy.type=base \
+  --policy.path=${HF_USER}/smolvla_mamodel \
+  --robot.type=so101_follower \
+  --robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00 \
+  --robot.id=magnus_follower \
+  --robot.cameras="{front: {type: opencv, index_or_path: /dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, width: 640, height: 480, fps: 30}, iphone: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
+  --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
+  --task="Pick up the left cup and put it down" \
+  --duration=60 \
+  --display_data=true
+```
+
+## Évaluation (10 épisodes par position, enregistrés sur le hub)
+
+```bash
+for POS in left middle right; do
+  lerobot-rollout \
+    --strategy.type=episodic \
+    --policy.path=${HF_USER}/smolvla_mamodel \
+    --robot.type=so101_follower \
+    --robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00 \
+    --robot.id=magnus_follower \
+    --robot.cameras="{front: {type: opencv, index_or_path: /dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, width: 640, height: 480, fps: 30}, iphone: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
+    --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
+    --dataset.repo_id=${HF_USER}/rollout_smolvla_mamodel_${POS} \
+    --dataset.single_task="Pick up the ${POS} cup and put it down" \
+    --dataset.num_episodes=10 \
+    --dataset.episode_time_s=20 \
+    --dataset.reset_time_s=5 \
+    --display_data=true
+done
+```

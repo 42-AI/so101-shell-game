@@ -15,10 +15,13 @@ class Detector:
         model_path: str = "yolo26n.pt",
         conf_threshold: float = 0.5,
         calibrator: Optional[HomographyCalibrator] = None,
+        labels: Optional[set[str]] = None,
     ) -> None:
         self.model = YOLO(model_path)
         self.confidence_threshold = conf_threshold
         self.calibrator = calibrator
+        # Keep only these YOLO classes (None keeps everything).
+        self.labels = labels
 
     def is_black_screen(self, frame: np.ndarray):
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -40,6 +43,8 @@ class Detector:
                     continue
                 class_id = int(box.cls[0])
                 label = self.model.names[class_id]
+                if self.labels is not None and label not in self.labels:
+                    continue
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 bbox = [
                     int(x1),

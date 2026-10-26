@@ -1,79 +1,104 @@
+import json
 import os
 import subprocess
+from functools import lru_cache
 from typing import Literal
 
+from huggingface_hub import hf_hub_download
 from langchain_core.tools import tool
 
 LEROBOT_ROLLOUT = os.environ.get("LEROBOT_ROLLOUT", "lerobot-rollout")
-ROBOT_PORT = os.environ.get("ROBOT_PORT", "/dev/ttyACM0")
-ROBOT_ID = os.environ.get("ROBOT_ID", "Magnus")
+ROBOT_PORT = os.environ.get(
+    "ROBOT_PORT",
+    "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00",
+)
+ROBOT_ID = os.environ.get("ROBOT_ID", "magnus_follower")
+# Cameras keep their recording names (front, iphone): the policy's own
+# rename map turns them into camera1/camera2, see policy_rename_map().
 ROBOT_CAMERAS = os.environ.get(
     "ROBOT_CAMERAS",
-    "{front: {type: opencv, index_or_path: 6, "
+    "{front: {type: opencv, index_or_path: "
+    "/dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, "
     "width: 640, height: 480, fps: 30}, "
-    "iphone: {type: opencv, index_or_path: 7, "
+    "iphone: {type: opencv, index_or_path: /dev/video6, "
     "width: 640, height: 480, fps: 30}}",
 )
-ROLLOUT_DURATION_S = int(os.environ.get("ROLLOUT_DURATION_S", "60"))
+ROLLOUT_DURATION_S = int(os.environ.get("ROLLOUT_DURATION_S", "12"))
 
-TRAIN_DIR = os.path.expanduser("~/.cache/huggingface/lerobot/outputs/train")
-CKPT = "run/checkpoints/last/pretrained_model"
+SMOLVLA_POLICY_PATH = os.environ.get(
+    "SMOLVLA_POLICY_PATH", "rbalazs/smolvla_demomodel"
+)
+# Actions executed before re-planning. Empty keeps the policy's value (50).
+N_ACTION_STEPS = os.environ.get("ROLLOUT_N_ACTION_STEPS", "")
 
-# Each task maps to its own trained policy: ACT ignores --task,
-# so changing the prompt alone does not change the motion.
 TASKS = {
-    "left_cup": {
-        "policy": os.environ.get(
-            "LEFT_CUP_POLICY_PATH",
-            f"{TRAIN_DIR}/act_rbalazs_DamogranLeftCup_all_"
-            f"2026-09-22_10-40-30/{CKPT}",
-        ),
-        "prompt": "Pick up the left cup and put it down",
-    },
-    "middle_cup": {
-        "policy": os.environ.get("MIDDLE_CUP_POLICY_PATH", ""),
-        "prompt": "Pick up the middle cup and put it down",
-    },
-    "right_cup": {
-        "policy": os.environ.get("RIGHT_CUP_POLICY_PATH", ""),
-        "prompt": "Pick up the right cup and put it down",
-    },
+    "left_cup": "Pick up the left cup and put it down",
+    "middle_cup": "Pick up the middle cup and put it down",
+    "right_cup": "Pick up the right cup and put it down",
 }
+
+PREPROCESSOR_FILE = "policy_preprocessor.json"
+
+
+@lru_cache
+def policy_rename_map(policy_path: str) -> dict[str, str]:
+    """Camera rename map the policy was trained with.
+
+    lerobot-rollout replaces the saved map with --rename_map (empty by
+    default), so it has to be passed again at rollout time.
+    """
+    local = os.path.join(os.path.expanduser(policy_path), PREPROCESSOR_FILE)
+    path = (
+        local
+        if os.path.isfile(local)
+        else hf_hub_download(policy_path, PREPROCESSOR_FILE)
+    )
+    with open(path) as f:
+        steps = json.load(f)["steps"]
+    for step in steps:
+        if step.get("registry_name") == "rename_observations_processor":
+            return step["config"]["rename_map"]
+    return {}
 
 
 @tool
 def pick_and_place(
     task: Literal["left_cup", "middle_cup", "right_cup"],
 ) -> str:
-    """Run a trained policy on the robot arm to perform a manipulation task.
+    """Run the trained policy on the robot arm to perform a manipulation task.
 
     Args:
         task: "left_cup" to pick up the cup on the left and put it down,
             "middle_cup" to pick up the cup in the middle and put it down,
             "right_cup" to pick up the cup on the right and put it down.
     """
-    cfg = TASKS[task]
-    if not cfg["policy"]:
-        return f"No trained policy is configured for {task} yet."
+    try:
+        rename_map = policy_rename_map(SMOLVLA_POLICY_PATH)
+    except Exception as e:
+        return f"Could not load policy {SMOLVLA_POLICY_PATH}: {e}"
 
     cmd = [
         LEROBOT_ROLLOUT,
         "--strategy.type=base",
-        f"--policy.path={cfg['policy']}",
+        f"--policy.path={SMOLVLA_POLICY_PATH}",
         "--robot.type=so101_follower",
         f"--robot.port={ROBOT_PORT}",
         f"--robot.id={ROBOT_ID}",
         f"--robot.cameras={ROBOT_CAMERAS}",
-        f"--task={cfg['prompt']}",
+        f"--task={TASKS[task]}",
         f"--duration={ROLLOUT_DURATION_S}",
     ]
+    if rename_map:
+        cmd.append(f"--rename_map={json.dumps(rename_map)}")
+    if N_ACTION_STEPS:
+        cmd.append(f"--policy.n_action_steps={N_ACTION_STEPS}")
     print(f"[robot] pick_and_place({task!r}): {' '.join(cmd)}")
     try:
         res = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
-            timeout=ROLLOUT_DURATION_S + 60,
+            timeout=ROLLOUT_DURATION_S + 120,
         )
     except FileNotFoundError:
         return f"{LEROBOT_ROLLOUT} not found: activate the lerobot env."

@@ -2,6 +2,7 @@ import os
 
 from dotenv import load_dotenv
 from langchain_core.messages import SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_groq import ChatGroq
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
@@ -20,7 +21,7 @@ camera = (
     if camera_image_path
     else OpenCVCamera(camera_index=args.camera_index)
 )
-detector = Detector(model_path="yolo26n.pt", conf_threshold=0.5)
+detector = Detector(model_path="yolo26s.pt", conf_threshold=0.5, labels={"cup"})
 
 tools = [pick_and_place]
 llm = ChatGroq(model="qwen/qwen3.8-27b")
@@ -93,10 +94,26 @@ def assistant(state: AgentState) -> dict:
     return {"messages": [response]}
 
 
+tool_node = ToolNode(tools)
+
+
+def robot(state: AgentState, config: RunnableConfig) -> dict:
+    # lerobot-rollout needs the same camera: free it while the robot runs.
+    camera.release()
+    try:
+        return tool_node.invoke(state, config)
+    finally:
+        try:
+            camera.open()
+        except RuntimeError as e:
+            # perceive() retries the reopen on its next read.
+            print(f"[camera] reopen failed: {e}")
+
+
 builder = StateGraph(AgentState)
 builder.add_node("perceive", perceive)
 builder.add_node("assistant", assistant)
-builder.add_node("robot", ToolNode(tools))
+builder.add_node("robot", robot)
 
 builder.add_edge(START, "perceive")
 builder.add_edge("perceive", "assistant")

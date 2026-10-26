@@ -1,6 +1,6 @@
 # LeRobot SO100 
 
-This project was made by *Zihang*, *Vanessa* and *Débora* with *42 Artifical Intelligence*.
+This project was made by *Zihang*, *Vanessa*, *Débora* and *Ralph* with *42 Artifical Intelligence*.
 
 The goal is to make an **AI agent** that can do a given task, like moving objects with a robotic arm, and adapt the task to the environment.
 
@@ -143,6 +143,7 @@ If you want to use the args, you can run this command:
 
 ```bash
 uv run streamlit run ui/chat_interface.py -- --cpu
+uv run streamlit run ui/chat_interface.py -- --camera-index 4
 ```
 
 You need to put `--` one time more to tell to streamlit that it is not an argument from streamlit but from our project!
