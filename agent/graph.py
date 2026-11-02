@@ -16,12 +16,12 @@ from config_argparse import args
 load_dotenv()
 
 camera_image_path = os.environ.get("CAMERA_IMAGE_PATH")
-camera = (
-    StaticImageCamera(camera_image_path)
-    if camera_image_path
-    else OpenCVCamera(camera_index=args.camera_index)
-)
-detector = Detector(model_path="yolo26s.pt", conf_threshold=0.5, labels={"cup"})
+if camera_image_path:
+    camera = StaticImageCamera(camera_image_path)
+else:
+    camera = OpenCVCamera(camera_index=args.camera_index)
+
+detector = Detector(model_path="yolo26s.pt", conf_threshold=0.5, labels={"cup", "sports ball"})
 
 tools = [pick_and_place]
 llm = ChatGroq(model="qwen/qwen3.8-27b")
@@ -55,10 +55,8 @@ the current scene. \
 - Only call pick_and_place once the target object is unambiguous.
 """
 
-
 class AgentState(MessagesState):
     scene: dict
-
 
 def format_scene(scene: dict) -> str:
     objects = scene.get("objects", [])
