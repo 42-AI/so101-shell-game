@@ -4,8 +4,15 @@ import subprocess
 from functools import lru_cache
 from typing import Literal
 
+from dotenv import load_dotenv
 from huggingface_hub import hf_hub_download
 from langchain_core.tools import tool
+
+load_dotenv()
+
+# SIMULATION=1: pick_and_place does not move the arm, it only reports
+# success (the agent then checks a recorded result video instead).
+SIMULATION = os.environ.get("SIMULATION", "0") == "1"
 
 LEROBOT_ROLLOUT = os.environ.get("LEROBOT_ROLLOUT", "lerobot-rollout")
 ROBOT_PORT = os.environ.get(
@@ -39,7 +46,6 @@ TASKS = {
 
 PREPROCESSOR_FILE = "policy_preprocessor.json"
 
-
 @lru_cache
 def policy_rename_map(policy_path: str) -> dict[str, str]:
     """Camera rename map the policy was trained with.
@@ -60,7 +66,6 @@ def policy_rename_map(policy_path: str) -> dict[str, str]:
             return step["config"]["rename_map"]
     return {}
 
-
 @tool
 def pick_and_place(
     task: Literal["left_cup", "middle_cup", "right_cup"],
@@ -72,6 +77,9 @@ def pick_and_place(
             "middle_cup" to pick up the cup in the middle and put it down,
             "right_cup" to pick up the cup on the right and put it down.
     """
+    if SIMULATION:
+        print(f"[robot] SIMULATION: pick_and_place({task!r}) not executed")
+        return f"{task} done."
     try:
         rename_map = policy_rename_map(SMOLVLA_POLICY_PATH)
     except Exception as e:

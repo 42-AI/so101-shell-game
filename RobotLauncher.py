@@ -71,7 +71,7 @@ DEFAULT_ARGS = [
     "--robot.type=so101_follower",
     "--robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00",
     "--robot.id=magnus_follower",
-    "--robot.cameras={front: {type: opencv, index_or_path: /dev/video4, "
+    "--robot.cameras={front: {type: opencv, index_or_path: /dev/video4, " #dev/video20 ou dev/video21
     "width: 640, height: 480, fps: 30}, iphone: {type: opencv, "
     "index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}",
     '--rename_map={"observation.images.front": "observation.images.camera1", '

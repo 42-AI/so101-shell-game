@@ -23,6 +23,8 @@ dependencies = [
     "transformers>=5.13.1",
     "ultralytics>=8.4.90",
     "wikipedia>=1.4.0",
+    "lap>=0.5.14",
+    "scipy>=1.18.1",
 ]
 
 [build-system]
