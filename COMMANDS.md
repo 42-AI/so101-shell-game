@@ -5,6 +5,7 @@ Matériel :
 - **Leader** : `/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B41532518-if00`
 - **Caméra `front`** : `/dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0`
 - **Caméra `iphone`** : `/dev/video6` (DroidCam)
+- **Copies de `iphone`** : `/dev/video20` et `/dev/video21` (voir « Dupliquer la caméra DroidCam »)
 
 Les chemins `by-id` ne changent pas quand on rebranche les câbles, contrairement à `/dev/ttyACM*` et `/dev/videoN`.
 
@@ -14,6 +15,31 @@ Les chemins `by-id` ne changent pas quand on rebranche les câbles, contrairemen
 export HF_USER=rbalazs
 hf auth login
 wandb login
+```
+
+## Dupliquer la caméra DroidCam (`/dev/video20` et `/dev/video21`)
+
+Pour que deux programmes lisent l'image de DroidCam en même temps. À refaire après chaque redémarrage. DroidCam doit déjà tourner.
+
+1. Créer les deux périphériques (sans couper DroidCam) :
+
+```bash
+sudo /usr/bin/python3 -I v4l2lb_add.py 20 21
+```
+
+2. Lancer la copie (laisser le terminal ouvert, `Ctrl+C` pour arrêter) :
+
+```bash
+/usr/bin/ffmpeg -hide_banner -loglevel warning -f v4l2 -input_format yuyv422 -i /dev/video6 \
+  -map 0:v -c:v rawvideo -pix_fmt yuyv422 -f v4l2 /dev/video20 \
+  -map 0:v -c:v rawvideo -pix_fmt yuyv422 -f v4l2 /dev/video21
+```
+
+3. Vérifier (`q` pour fermer une fenêtre) :
+
+```bash
+ffplay -window_title video20 -f v4l2 /dev/video20 &
+ffplay -window_title video21 -left 700 -f v4l2 /dev/video21 &
 ```
 
 ## Téléopérer (pour tester les bras)
@@ -160,3 +186,7 @@ for POS in left middle right; do
     --display_data=true
 done
 ```
+
+
+~/miniforge3/envs/lerobot/bin/ffplay -fflags nobuffer -flags low_delay -framedrop
+-f v4l2 -input_format yuyv422 -video_size 640x480 -i /dev/video4

@@ -19,6 +19,7 @@ dependencies = [
     "streamlit>=1.59.0",
     "ultralytics>=8.4.90",
     "scipy>=1.18.1",
+    "tensorrt-cu13==10.16.1.11",
 ]
 
 [build-system]

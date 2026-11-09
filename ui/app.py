@@ -145,8 +145,9 @@ board_panel.markdown(
 st.image("assets/assistant.png", width=100)
 st.title("Où est la balle ?")
 st.write(
-    "Place la balle sous un gobelet, appuie sur **C'est parti !** puis "
-    "mélange. Quand tu t'arrêtes 3 secondes, je trouve la balle."
+    "Appuie sur **C'est parti !**, pose la balle bien en vue sur la table, "
+    "cache-la sous un gobelet puis mélange. Quand tu t'arrêtes 3 secondes, "
+    "je trouve la balle."
 )
 if SIMULATION:
     st.caption("Mode simulation : vidéos enregistrées, bras immobile.")
