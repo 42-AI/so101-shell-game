@@ -26,7 +26,7 @@ lerobot-teleoperate \
   --teleop.type=so101_leader \
   --teleop.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B41532518-if00 \
   --teleop.id=magnus_leader \
-  --display_data=true
+  --display_data=false
 ```
 
 ## Enregistrer des épisodes
@@ -160,3 +160,79 @@ for POS in left middle right; do
     --display_data=true
 done
 ```
+
+
+~/miniforge3/envs/lerobot/bin/ffplay -fflags nobuffer -flags low_delay -framedrop \
+  -f v4l2 -input_format yuyv422 -video_size 640x480 -i /dev/video4
+  
+  ~/miniforge3/envs/lerobot/bin/ffmpeg -f v4l2 -input_format yuyv422 -video_size 640x480 -framerate 30 \
+  -i /dev/video4 -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p iphone_$(date +%H%M%S).mp4
+  
+lerobot-train \
+  --config_path=outputs/train/smolvla_demotrim/checkpoints/last/pretrained_model/train_config.json \
+  --resume=true
+  
+  
+  
+  1. Créer les deux caméras virtuelles 20 et 21
+sudo modprobe v4l2loopback devices=2 video_nr=20,21 card_label="iphone_a,iphone_b" exclusive_caps=1
+Si le module est déjà chargé avec d'autres numéros, décharge-le d'abord avec sudo modprobe -r v4l2loopback. DroidCam utilise son propre module (v4l2loopback_dc), donc ça n'y touche pas.
+
+2. Copier /dev/video4 vers les deux
+~/miniforge3/envs/lerobot/bin/ffmpeg -f v4l2 -input_format yuyv422 -video_size 640x480 -framerate 30 \
+  -i /dev/video4 \
+  -map 0:v -f v4l2 -pix_fmt yuyv422 /dev/video20 \
+  -map 0:v -f v4l2 -pix_fmt yuyv422 /dev/video21
+Laisse ce ffmpeg tourner tant que tu as besoin des caméras 20 et 21.
+
+Pour vérifier
+v4l2-ctl --list-devices
+
+
+lerobot-rollout \
+  --strategy.type=episodic \
+  --strategy.reset_to_initial_position=true \
+  --policy.path=/home/rbalazs/outputs/train/smolvla_demotrim/checkpoints/last/pretrained_model \
+  --robot.type=so101_follower \
+  --robot.port=/dev/ttyACM0 \
+  --robot.id=magnus_follower \
+  --robot.cameras="{front: {type: opencv, index_or_path: /dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, width: 640, height: 480, fps: 30}, iphone: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
+  --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
+  --dataset.repo_id=rbalazs/rollout_smolvla_demotrim \
+  --dataset.single_task="Pick up the left cup and put it down" \
+  --dataset.num_episodes=10 \
+  --dataset.episode_time_s=8 \
+  --dataset.reset_time_s=5 \
+  --display_data=true
+
+  lerobot-rollout \
+  --strategy.type=episodic \
+  --strategy.reset_to_initial_position=true \
+  --policy.path=/home/rbalazs/outputs/train/smolvla_demotrim/checkpoints/last/pretrained_model \
+  --robot.type=so101_follower \
+  --robot.port=/dev/ttyACM0 \
+  --robot.id=magnus_follower \
+  --robot.cameras="{front: {type: opencv, index_or_path: /dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, width: 640, height: 480, fps: 30}, iphone: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
+  --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
+  --dataset.repo_id=rbalazs/rollout_smolvla_demotrim \
+  --dataset.single_task="Pick up the middle cup and put it down" \
+  --dataset.num_episodes=10 \
+  --dataset.episode_time_s=8 \
+  --dataset.reset_time_s=5 \
+  --display_data=true
+
+  lerobot-rollout \
+  --strategy.type=episodic \
+  --strategy.reset_to_initial_position=true \
+  --policy.path=/home/rbalazs/outputs/train/smolvla_demotrim/checkpoints/last/pretrained_model \
+  --robot.type=so101_follower \
+  --robot.port=/dev/ttyACM0 \
+  --robot.id=magnus_follower \
+  --robot.cameras="{front: {type: opencv, index_or_path: /dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, width: 640, height: 480, fps: 30}, iphone: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}" \
+  --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
+  --dataset.repo_id=rbalazs/rollout_smolvla_demotrim \
+  --dataset.single_task="Pick up the right cup and put it down" \
+  --dataset.num_episodes=10 \
+  --dataset.episode_time_s=8 \
+  --dataset.reset_time_s=5 \
+  --display_data=true

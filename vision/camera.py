@@ -5,7 +5,7 @@ import time
 
 
 class OpenCVCamera:
-    def __init__(self, camera_index: int = 0) -> None:
+    def __init__(self, camera_index: int | str = 0) -> None:
         self.camera_index = camera_index
         self.cap = None
         self.open()

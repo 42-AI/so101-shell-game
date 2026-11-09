@@ -98,6 +98,9 @@ tool_node = ToolNode(tools)
 
 
 def robot(state: AgentState, config: RunnableConfig) -> dict:
+    if args.shared_camera:
+        # lerobot-rollout reads its own copy of the feed.
+        return tool_node.invoke(state, config)
     # lerobot-rollout needs the same camera: free it while the robot runs.
     camera.release()
     try:
