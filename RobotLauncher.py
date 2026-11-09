@@ -1,27 +1,3 @@
-"""Test the demo model: the robot repeats the selected cup task forever.
-
-Each run lasts --duration seconds, then the arm goes back to its start pose
-and the task starts again. Model and robot stay loaded between runs.
-
-A run is never cut while the gripper is open or holding the cup: the model
-gets up to --extra_time more seconds to put the cup down and close the
-gripper. If it still hasn't, the gripper opens in place to let go of the cup
-before the arm goes back, so the cup is not crushed or carried away.
-
-Keys:  ← / →  select the left / middle / right cup (applied right away)
-       q      stop (Ctrl-C works too)
-
-Run in the lerobot env, with the arm in its rest pose (it is the pose the
-robot returns to between runs):
-
-    conda activate lerobot
-    python testRobot.py
-    python testRobot.py --duration=30 --extra_time=15 --policy.path=rbalazs/smolvla_demomodel
-
-Any lerobot-rollout flag overrides the defaults below, e.g.
---display_data=false to run without the Rerun viewer.
-"""
-
 import os
 import select
 import sys
@@ -39,8 +15,7 @@ from lerobot.rollout import (
 )
 from lerobot.rollout.controller import RolloutController, RolloutEvent
 
-# Importing the rollout script registers the robot and camera config types.
-from lerobot.scripts import lerobot_rollout  # noqa: F401
+from lerobot.scripts import lerobot_rollout
 from lerobot.utils.import_utils import register_third_party_plugins
 from lerobot.utils.process import ProcessSignalHandler
 from lerobot.utils.robot_utils import precise_sleep
@@ -53,14 +28,9 @@ from lerobot.utils.visualization_utils import (
 POSITIONS = ["left", "middle", "right"]
 START_POSITION = "middle"
 
-# Length of a run, and how long a run may go on past it while the gripper
-# is still busy with the cup (seconds). Set with --duration / --extra_time.
 DURATION_S = 20.0
 EXTRA_TIME_S = 15.0
 
-# Gripper values (0-100) seen in the training data: about 1.7 closed at rest,
-# 17-26 holding a cup, 40-50 open. Below GRIPPER_CLOSED the gripper is empty
-# and closed, so the arm can go back safely.
 GRIPPER_KEY = "gripper.pos"
 GRIPPER_CLOSED = 8.0
 GRIPPER_OPEN = 45.0
@@ -71,7 +41,7 @@ DEFAULT_ARGS = [
     "--robot.type=so101_follower",
     "--robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00",
     "--robot.id=magnus_follower",
-    "--robot.cameras={front: {type: opencv, index_or_path: /dev/video4, " #dev/video20 ou dev/video21
+    "--robot.cameras={front: {type: opencv, index_or_path: /dev/video4, "
     "width: 640, height: 480, fps: 30}, iphone: {type: opencv, "
     "index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}",
     '--rename_map={"observation.images.front": "observation.images.camera1", '
@@ -89,8 +59,6 @@ def task_for(position: str) -> str:
 
 
 def with_defaults(user_args: list[str]) -> list[str]:
-    # lerobot reads the first occurrence of a flag, so only add the
-    # defaults the user did not pass.
     user_flags = {arg.split("=", 1)[0] for arg in user_args}
     defaults = [a for a in DEFAULT_ARGS if a.split("=", 1)[0] not in user_flags]
     return defaults + user_args
@@ -119,11 +87,6 @@ def glide(robot, target: dict[str, float], seconds: float, fps: int = 50) -> Non
 
 
 def safe_return(hw) -> bool:
-    """Go back to the start pose without crushing a cup in the gripper.
-
-    Replaces the strategy's return move. When the gripper is not closed, it
-    opens in place first, the arm goes home with it open, then it closes.
-    """
     home = hw.initial_position
     robot = hw.robot_wrapper
     try:
@@ -147,8 +110,6 @@ class TaskLoop:
         self.controller: RolloutController | None = None
         self.duration = duration
         self.extra_time = extra_time
-        # Set by the control thread: when the current run started, and the
-        # last gripper position read from the robot.
         self.run_start: float | None = None
         self.gripper: float | None = None
         self.extended = False
@@ -173,8 +134,6 @@ class TaskLoop:
         self.controller.set_task(self.task)
 
     def on_event(self, event: RolloutEvent, _payload=None) -> None:
-        # Runs on the control thread; the controller calls below only set
-        # flags, they don't block.
         controller = self.controller
         if event is RolloutEvent.SEGMENT_STARTED:
             self.run_count += 1
@@ -182,7 +141,6 @@ class TaskLoop:
             self.run_start = time.perf_counter()
             print(f"\n=== Essai {self.run_count} : {self.task}\n", flush=True)
         elif event in (RolloutEvent.RESET_DONE, RolloutEvent.RESET_SKIPPED):
-            # reset() restores the launch task: apply the current choice.
             controller.set_task(self.task)
             controller.start()
         elif event is RolloutEvent.RESET_FAILED:
@@ -253,7 +211,6 @@ def run(cfg: RolloutConfig) -> None:
 
     loop = TaskLoop(DURATION_S, EXTRA_TIME_S)
 
-    # Keep the last gripper position, read on every control step.
     robot = ctx.hardware.robot_wrapper
     read_observation = robot.get_observation
 
@@ -276,7 +233,6 @@ def run(cfg: RolloutConfig) -> None:
         print("\n←/→ : choisir la tasse   q : arrêter")
         loop.show_selection()
 
-        # Keys arrive one by one, without Enter; Ctrl-C still works.
         tty.setcbreak(fd)
         threading.Thread(target=loop.read_keys, daemon=True).start()
         threading.Thread(target=loop.watch_time, daemon=True).start()
@@ -295,8 +251,6 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     DURATION_S, args = pop_flag(args, "duration", DURATION_S)
     EXTRA_TIME_S, args = pop_flag(args, "extra_time", EXTRA_TIME_S)
-    # The run length is handled by TaskLoop.watch_time, so lerobot runs
-    # without a time limit.
     sys.argv = [sys.argv[0], *with_defaults(args), "--duration=0"]
     register_third_party_plugins()
     run()

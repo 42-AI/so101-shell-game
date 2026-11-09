@@ -1,12 +1,8 @@
-"""Shell game logic: which cup hides the ball, and was it found?
-
-Both checks take frames one by one, so the same code runs on a recorded
-video (simulation: watch_shuffle / analyze_result_video) and, later, on the
-live camera stream.
-"""
-
-from collections.abc import Iterator
+import json
+import time
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal, Optional
 
 import cv2
@@ -18,7 +14,10 @@ from vision.vision_service import (
     MotionDetector,
     ObjectTracker,
     Track,
+    VisionService,
 )
+
+TrackStream = Iterable[tuple[float, list[Track]]]
 
 CUP_TASKS = ("left_cup", "middle_cup", "right_cup")
 CUP_NAMES = {
@@ -26,18 +25,10 @@ CUP_NAMES = {
     "middle_cup": "du milieu",
     "right_cup": "de droite",
 }
-# Simulated camera rate when processing a recorded video.
 SIM_FPS = 20.0
-# The ball must be seen this many frames in a row to count as found
-# (0.15 s at 20 fps): a single-frame false positive is not a win.
 MIN_BALL_FRAMES = 3
-# The shuffle is over once the cups stay still this long, counted only
-# after the ball has been covered (cups are also still before the game).
 SHUFFLE_DONE_AFTER_S = 3.0
-# Two cups whose centres come this close "cross": their ids may swap, so
-# the other cup becomes a plausible alternative.
 CROSS_PIXELS = 70.0
-# A cup that moves this far from where it started was lifted.
 LIFT_PIXELS = 30.0
 
 Outcome = Literal["ball_found", "lifted_no_ball", "not_lifted"]
@@ -49,24 +40,11 @@ OUTCOME_SENTENCES = {
 
 
 class BallFollower:
-    """Follows the cup that covers the ball.
-
-    While the ball is visible we remember where it is. When it disappears,
-    the cup whose rim (bottom-centre of its box) is nearest to the ball's
-    last position is the one that covered it; from then on we follow that
-    cup's track id. If the ball shows up again, we start over.
-
-    It also notes which other cups came close to the followed one: there
-    the ids may have swapped, so the closest one is the fallback guess.
-    """
-
     def __init__(self) -> None:
         self.ball_last: Optional[tuple[int, int]] = None
         self.target_id: Optional[int] = None
         self.covered_at: Optional[float] = None
-        # cup id -> (last centre, frame index when last seen)
         self.cups_last: dict[int, tuple[tuple[int, int], int]] = {}
-        # other cup id -> closest distance to the followed cup
         self.closest: dict[int, float] = {}
         self.crossings = 0
         self._near: set[int] = set()
@@ -126,7 +104,6 @@ class BallFollower:
                 self._near.discard(other.track_id)
 
     def _task_of(self, cup_id: Optional[int]) -> Optional[str]:
-        """Rank the 3 most recently seen cups by x (camera point of view)."""
         if cup_id is None:
             return None
         recent = sorted(
@@ -138,11 +115,9 @@ class BallFollower:
         return CUP_TASKS[[i for i, _ in by_x].index(cup_id)]
 
     def answer(self) -> Optional[str]:
-        """"left_cup" / "middle_cup" / "right_cup", or None if unknown."""
         return self._task_of(self.target_id)
 
     def alternative(self) -> Optional[str]:
-        """The cup most likely swapped with the followed one, if any."""
         crossed = {i: d for i, d in self.closest.items() if d < CROSS_PIXELS}
         if not crossed:
             return None
@@ -152,7 +127,6 @@ class BallFollower:
 def iter_video(
     path: str, fps: float = SIM_FPS
 ) -> Iterator[tuple[float, np.ndarray]]:
-    """Yield (video time, frame) as if a camera filmed at `fps`."""
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video {path}")
@@ -171,35 +145,75 @@ def iter_video(
         cap.release()
 
 
+def video_tracks(path: str, tracker: ObjectTracker) -> Iterator[
+    tuple[float, list[Track]]
+]:
+    tracker.reset()
+    for t, frame in iter_video(path):
+        yield t, tracker.process(frame, now=t)
+
+
+def live_tracks(
+    service: VisionService, timeout_s: float
+) -> Iterator[tuple[float, list[Track]]]:
+    service.reset_tracker()
+    skip_until = service.snapshot().frame_id + 1
+    last_id = skip_until
+    start = time.monotonic()
+    while (now := time.monotonic() - start) < timeout_s:
+        snap = service.snapshot()
+        if snap.error:
+            raise RuntimeError(f"live vision: {snap.error}")
+        if snap.frame_id <= last_id:
+            time.sleep(0.01)
+            continue
+        last_id = snap.frame_id
+        yield now, list(snap.tracks)
+
+
+def recorded_tracks(path: str | Path) -> Iterator[tuple[float, list[Track]]]:
+    t0 = None
+    with open(path) as f:
+        for line in f:
+            frame = json.loads(line)
+            t0 = frame["t"] if t0 is None else t0
+            tracks = [
+                Track(
+                    track_id=d["track_id"],
+                    label=d["label"],
+                    confidence=d["confidence"],
+                    bbox=tuple(d["bbox"]),
+                    center=tuple(d["center"]),
+                )
+                for d in frame["tracks"]
+            ]
+            yield frame["t"] - t0, tracks
+
+
 @dataclass(frozen=True)
 class ShuffleResult:
-    # "left_cup" / "middle_cup" / "right_cup", or None if unknown.
     ball_cup: Optional[str]
-    # Cup the vision hesitated with (ids may have swapped), or None.
     alternative: Optional[str]
-    # Video time (s) when the shuffle was considered finished.
     finished_at: float
-    # True: cups still for SHUFFLE_DONE_AFTER_S. False: the video ended first.
     stopped_moving: bool
-    # Shuffle length (ball covered -> cups stopped), in seconds.
     duration: float
-    # How many times another cup crossed the one hiding the ball.
     crossings: int
 
 
 def watch_shuffle(path: str, tracker: ObjectTracker) -> ShuffleResult:
-    """Watch the shuffle video until the cups stop moving.
+    return follow_shuffle(video_tracks(path, tracker))
 
-    Follows the cup that covers the ball; the shuffle is finished once the
-    ball is covered and the cups have not moved for SHUFFLE_DONE_AFTER_S.
-    """
-    tracker.reset()
+
+def analyze_result_video(path: str, tracker: ObjectTracker) -> Outcome:
+    return judge_lift(video_tracks(path, tracker))
+
+
+def follow_shuffle(stream: TrackStream) -> ShuffleResult:
     follower = BallFollower()
     motion = MotionDetector()
     t = 0.0
     stopped = False
-    for t, frame in iter_video(path):
-        tracks = tracker.process(frame, now=t)
+    for t, tracks in stream:
         follower.update(tracks, t)
         still_for = motion.update(
             [c for c in tracks if c.label == CUP_LABEL], now=t
@@ -224,19 +238,11 @@ def watch_shuffle(path: str, tracker: ObjectTracker) -> ShuffleResult:
     )
 
 
-def analyze_result_video(path: str, tracker: ObjectTracker) -> Outcome:
-    """What happened when the robot tried to lift a cup.
-
-    "ball_found"      the ball is clearly seen (MIN_BALL_FRAMES in a row)
-    "lifted_no_ball"  a cup moved LIFT_PIXELS or more, but no ball
-    "not_lifted"      no cup moved: the arm missed
-    """
-    tracker.reset()
+def judge_lift(stream: TrackStream) -> Outcome:
     start: dict[int, tuple[int, int]] = {}
     lifted = False
     streak = 0
-    for t, frame in iter_video(path):
-        tracks = tracker.process(frame, now=t)
+    for _, tracks in stream:
         if any(tr.label == BALL_LABEL for tr in tracks):
             streak += 1
             if streak >= MIN_BALL_FRAMES:

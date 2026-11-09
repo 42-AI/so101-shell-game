@@ -21,8 +21,6 @@ class OpenCVCamera:
 
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-        # Keep only the latest frame: when inference is slower than the
-        # camera, read() must not return stale buffered frames.
         self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
         if not self.cap.isOpened():
@@ -33,7 +31,6 @@ class OpenCVCamera:
             self.cap.read()
 
     def read(self) -> np.ndarray:
-        # Reopen if a previous reopen failed (e.g. camera still busy).
         self.open()
         ret, frame = self.cap.read()
         if not ret:
@@ -61,12 +58,6 @@ class StaticImageCamera:
 
 
 class VideoFileCamera:
-    """Replays a video file in real time, looping, like a live camera.
-
-    Frames are skipped when the reader is slower than the video, so a
-    recorded shuffle is tracked under the same conditions as a live one.
-    """
-
     def __init__(self, video_path: str) -> None:
         self.video_path = video_path
         self.cap = None
@@ -94,7 +85,6 @@ class VideoFileCamera:
             self._restart()
             target = 0
         if self._pos > target:
-            # Reader is ahead of real time: wait for the next frame.
             time.sleep((self._pos - target) / self.fps)
         while self._pos < target:
             self.cap.grab()

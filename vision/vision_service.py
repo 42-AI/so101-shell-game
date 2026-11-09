@@ -1,22 +1,3 @@
-"""Background vision: one thread owns the agent camera and the YOLO model.
-
-The thread reads frames, runs YOLO detection, gives each detection a stable
-id and publishes the latest result as an immutable VisionSnapshot. The UI
-and the agent only read snapshots, so neither ever blocks on the camera or
-on inference.
-
-Ids come from our own nearest-neighbour matching (_IdAssigner), not from
-ByteTrack: ByteTrack drops boxes of fast-moving cups (new tracks wait to be
-confirmed), which loses about a third of the cups during a shuffle.
-
-Configuration (environment variables, all optional):
-    CAMERA_IMAGE_PATH   static image instead of a camera (offline tests)
-    AGENT_VIDEO_FILE    video file replayed in real time (offline tests)
-    AGENT_CAMERA        agent camera: index ("2") or device ("/dev/video21")
-    DETECTOR_MODEL      YOLO weights, default best.pt
-    DETECTOR_IMGSZ      inference size, default 640
-"""
-
 import json
 import os
 import threading
@@ -35,17 +16,10 @@ from vision.camera import OpenCVCamera, StaticImageCamera, VideoFileCamera
 BALL_LABEL = "ball-magnus"
 CUP_LABEL = "cup"
 CLASS_THRESHOLDS = {BALL_LABEL: 0.40, CUP_LABEL: 0.70}
-# The game always has 3 cups and 1 ball: a reappearing object takes back a
-# free existing id instead of getting a new one.
 MAX_OBJECTS = {BALL_LABEL: 1, CUP_LABEL: 3}
-# Same as the validation notebook: detect at a very low confidence, then
-# apply the per-class thresholds above.
 DETECT_CONF = 0.01
-# A detection farther than this from every known object gets a new id.
 MAX_JUMP_PIXELS = 200.0
-# An object unseen for this long is forgotten (hand over a cup, ...).
 FORGET_AFTER_S = 3.0
-# Cups are "still" while every cup centre stays within this many pixels.
 STILL_PIXELS = 15.0
 MAX_FPS = 30.0
 
@@ -69,7 +43,6 @@ class VisionSnapshot:
     annotated: Optional[np.ndarray] = None
     tracks: tuple[Track, ...] = ()
     fps: float = 0.0
-    # Seconds since the cups last moved (0 while they move).
     still_for: float = 0.0
     error: Optional[str] = None
 
@@ -83,10 +56,6 @@ class MotionDetector:
     still_since: float = field(default_factory=time.monotonic)
 
     def update(self, cups: list[Track], now: float) -> float:
-        """Return how long the cups have been still, in seconds.
-
-        Cups are matched by track id; a new or lost cup counts as movement.
-        """
         positions = {
             c.track_id: c.center for c in cups if c.track_id is not None
         }
@@ -102,19 +71,9 @@ class MotionDetector:
 
 
 class _IdAssigner:
-    """Stable ids for one class by nearest-neighbour matching.
-
-    Each frame, detections are matched to the last known positions of
-    recently seen objects (Hungarian algorithm on pixel distance). Objects
-    hidden for a moment (hand over a cup) keep their id when they reappear
-    near where they were last seen. With `max_objects` ids, a detection too
-    far from everything takes the nearest free id rather than a new one.
-    """
-
     def __init__(self, max_objects: Optional[int] = None) -> None:
         self.max_objects = max_objects
         self._next_id = 1
-        # id -> (last center, last time seen)
         self._known: dict[int, tuple[tuple[int, int], float]] = {}
 
     def assign(
@@ -151,7 +110,7 @@ class _IdAssigner:
                     self.max_objects is not None
                     and len(self._known) >= self.max_objects
                 ):
-                    continue  # duplicate box: all objects already have ids
+                    continue
                 ids[row] = self._next_id
                 self._next_id += 1
             self._known[ids[row]] = (center, now)
@@ -174,7 +133,6 @@ class VisionService:
             target=self._run, name="vision", daemon=True
         )
 
-    # ---- public API (thread-safe) -------------------------------------
 
     def start(self) -> None:
         if not self._thread.is_alive():
@@ -220,7 +178,6 @@ class VisionService:
         with self._lock:
             return self._record_path
 
-    # ---- worker thread --------------------------------------------------
 
     def _run(self) -> None:
         frame_id = 0
@@ -234,7 +191,7 @@ class VisionService:
                 if reset:
                     self._reset_tracks()
                 tracks = self._track(frame)
-            except Exception as e:  # camera unplugged, busy device, ...
+            except Exception as e:
                 with self._lock:
                     self._snapshot = VisionSnapshot(
                         frame_id=frame_id,
@@ -268,7 +225,6 @@ class VisionService:
                     self._record_file.flush()
             frame_id += 1
 
-            # A static image would otherwise spin a CPU core at 100 %.
             spare = 1 / MAX_FPS - (time.monotonic() - now)
             if spare > 0:
                 time.sleep(spare)
@@ -282,19 +238,13 @@ class VisionService:
 
 
 class ObjectTracker:
-    """YOLO detection + per-class stable ids, for live or offline frames.
-
-    `now` is the frame time in seconds: the wall clock when live, the
-    video time when processing a recorded video.
-    """
-
     def __init__(
         self,
         model_path: str = "best.pt",
         imgsz: int = 640,
         device: Optional[str] = None,
     ) -> None:
-        self.model = YOLO(model_path)
+        self.model = YOLO(model_path, task="detect")
         self.imgsz = imgsz
         self.device = device
         self._assigners: dict[str, _IdAssigner] = {}
@@ -382,11 +332,16 @@ def _to_json_line(snapshot: VisionSnapshot) -> str:
     )
 
 
-def make_tracker(cpu: bool = False) -> ObjectTracker:
+def make_tracker(
+    cpu: bool = False,
+    model_path: Optional[str] = None,
+    device: Optional[str] = None,
+) -> ObjectTracker:
+    """`device` wins over `cpu`; None lets YOLO pick the GPU if any."""
     return ObjectTracker(
-        model_path=os.environ.get("DETECTOR_MODEL", "best.pt"),
+        model_path=model_path or os.environ.get("DETECTOR_MODEL", "best.pt"),
         imgsz=int(os.environ.get("DETECTOR_IMGSZ", "640")),
-        device="cpu" if cpu else None,
+        device=device or ("cpu" if cpu else None),
     )
 
 
@@ -404,19 +359,18 @@ _service_lock = threading.Lock()
 
 
 def get_vision_service(
-    default_camera: int | str = 1, cpu: bool = False
+    default_camera: int | str = 1,
+    cpu: bool = False,
+    model_path: Optional[str] = None,
+    device: Optional[str] = None,
 ) -> VisionService:
-    """Process-wide singleton, started on first use.
-
-    Modules are imported once per process, so Streamlit reruns and the
-    agent graph all share this one camera and model.
-    """
     global _service
     with _service_lock:
         if _service is None:
+            tracker = make_tracker(cpu, model_path=model_path, device=device)
             _service = VisionService(
                 camera=make_camera(default_camera),
-                tracker=make_tracker(cpu),
+                tracker=tracker,
             )
             _service.start()
         return _service

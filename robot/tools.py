@@ -10,8 +10,6 @@ from langchain_core.tools import tool
 
 load_dotenv()
 
-# SIMULATION=1: pick_and_place does not move the arm, it only reports
-# success (the agent then checks a recorded result video instead).
 SIMULATION = os.environ.get("SIMULATION", "0") == "1"
 
 LEROBOT_ROLLOUT = os.environ.get("LEROBOT_ROLLOUT", "lerobot-rollout")
@@ -20,8 +18,6 @@ ROBOT_PORT = os.environ.get(
     "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00",
 )
 ROBOT_ID = os.environ.get("ROBOT_ID", "magnus_follower")
-# Cameras keep their recording names (front, iphone): the policy's own
-# rename map turns them into camera1/camera2, see policy_rename_map().
 ROBOT_CAMERAS = os.environ.get(
     "ROBOT_CAMERAS",
     "{front: {type: opencv, index_or_path: "
@@ -35,7 +31,6 @@ ROLLOUT_DURATION_S = int(os.environ.get("ROLLOUT_DURATION_S", "12"))
 SMOLVLA_POLICY_PATH = os.environ.get(
     "SMOLVLA_POLICY_PATH", "rbalazs/smolvla_demomodel"
 )
-# Actions executed before re-planning. Empty keeps the policy's value (50).
 N_ACTION_STEPS = os.environ.get("ROLLOUT_N_ACTION_STEPS", "")
 
 TASKS = {
@@ -46,13 +41,9 @@ TASKS = {
 
 PREPROCESSOR_FILE = "policy_preprocessor.json"
 
+
 @lru_cache
 def policy_rename_map(policy_path: str) -> dict[str, str]:
-    """Camera rename map the policy was trained with.
-
-    lerobot-rollout replaces the saved map with --rename_map (empty by
-    default), so it has to be passed again at rollout time.
-    """
     local = os.path.join(os.path.expanduser(policy_path), PREPROCESSOR_FILE)
     path = (
         local
@@ -65,6 +56,7 @@ def policy_rename_map(policy_path: str) -> dict[str, str]:
         if step.get("registry_name") == "rename_observations_processor":
             return step["config"]["rename_map"]
     return {}
+
 
 @tool
 def pick_and_place(
