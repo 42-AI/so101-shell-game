@@ -280,6 +280,11 @@ class ObjectTracker:
         by_label = self.detect(frame)
         tracks: list[Track] = []
         for label, detections in by_label.items():
+            limit = MAX_OBJECTS.get(label)
+            if limit is not None:
+                detections = sorted(
+                    detections, key=lambda d: d[0], reverse=True
+                )[:limit]
             centers = [
                 ((x1 + x2) // 2, (y1 + y2) // 2)
                 for _, (x1, y1, x2, y2) in detections
