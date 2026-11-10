@@ -20,6 +20,10 @@ MAX_OBJECTS = {BALL_LABEL: 1, CUP_LABEL: 3}
 DETECT_CONF = 0.01
 MAX_JUMP_PIXELS = 200.0
 FORGET_AFTER_S = 3.0
+MAX_COAST_S = 0.3
+VELOCITY_SMOOTHING = 0.5
+RECENT_S = 0.1
+RECENT_JUMP_PIXELS = 80.0
 STILL_PIXELS = 15.0
 MAX_FPS = 30.0
 
@@ -75,6 +79,53 @@ class _IdAssigner:
         self.max_objects = max_objects
         self._next_id = 1
         self._known: dict[int, tuple[tuple[int, int], float]] = {}
+        self._velocity: dict[int, tuple[float, float]] = {}
+
+    def _predicted(self, i: int, now: float) -> tuple[float, float]:
+        (x, y), t = self._known[i]
+        vx, vy = self._velocity.get(i, (0.0, 0.0))
+        dt = min(now - t, MAX_COAST_S)
+        return x + vx * dt, y + vy * dt
+
+    def _remember(self, i: int, center: tuple[int, int], now: float) -> None:
+        if i in self._known:
+            (x, y), t = self._known[i]
+            dt = now - t
+            if dt > 0:
+                vx, vy = self._velocity.get(i, (0.0, 0.0))
+                a = VELOCITY_SMOOTHING
+                self._velocity[i] = (
+                    a * (center[0] - x) / dt + (1 - a) * vx,
+                    a * (center[1] - y) / dt + (1 - a) * vy,
+                )
+        else:
+            self._velocity[i] = (0.0, 0.0)
+        self._known[i] = (center, now)
+
+    def _match(
+        self,
+        centers: list[tuple[int, int]],
+        ids: list[Optional[int]],
+        track_ids: list[int],
+        now: float,
+        gate: Optional[float],
+    ) -> None:
+        rows = [r for r in range(len(centers)) if ids[r] is None]
+        if not rows or not track_ids:
+            return
+        predicted = [self._predicted(k, now) for k in track_ids]
+        cost = np.array(
+            [
+                [
+                    np.hypot(centers[r][0] - px, centers[r][1] - py)
+                    for px, py in predicted
+                ]
+                for r in rows
+            ]
+        )
+        for r, c in zip(*linear_sum_assignment(cost)):
+            if gate is None or cost[r, c] <= gate:
+                ids[rows[r]] = track_ids[c]
 
     def assign(
         self, centers: list[tuple[int, int]], now: float
@@ -85,25 +136,19 @@ class _IdAssigner:
             for i, (c, t) in self._known.items()
             if now - t <= FORGET_AFTER_S
         }
+        self._velocity = {
+            i: v for i, v in self._velocity.items() if i in self._known
+        }
         ids: list[Optional[int]] = [None] * len(centers)
         known_ids = list(self._known)
-        if centers and known_ids:
-            cost = np.array(
-                [
-                    [
-                        np.hypot(cx - kx, cy - ky)
-                        for (kx, ky), _ in (self._known[k] for k in known_ids)
-                    ]
-                    for cx, cy in centers
-                ]
-            )
-            full = (
-                self.max_objects is not None
-                and len(known_ids) >= self.max_objects
-            )
-            for row, col in zip(*linear_sum_assignment(cost)):
-                if full or cost[row, col] <= MAX_JUMP_PIXELS:
-                    ids[row] = known_ids[col]
+        full = (
+            self.max_objects is not None
+            and len(known_ids) >= self.max_objects
+        )
+        recent = [k for k in known_ids if now - self._known[k][1] <= RECENT_S]
+        self._match(centers, ids, recent, now, RECENT_JUMP_PIXELS)
+        left = [k for k in known_ids if k not in ids]
+        self._match(centers, ids, left, now, None if full else MAX_JUMP_PIXELS)
         for row, center in enumerate(centers):
             if ids[row] is None:
                 if (
@@ -113,7 +158,7 @@ class _IdAssigner:
                     continue
                 ids[row] = self._next_id
                 self._next_id += 1
-            self._known[ids[row]] = (center, now)
+            self._remember(ids[row], center, now)
         return ids
 
 
@@ -132,7 +177,6 @@ class VisionService:
         self._thread = threading.Thread(
             target=self._run, name="vision", daemon=True
         )
-
 
     def start(self) -> None:
         if not self._thread.is_alive():
@@ -177,7 +221,6 @@ class VisionService:
     def recording(self) -> Optional[Path]:
         with self._lock:
             return self._record_path
-
 
     def _run(self) -> None:
         frame_id = 0
