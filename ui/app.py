@@ -1,6 +1,7 @@
 import html
 import io
 import sys
+from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -9,7 +10,7 @@ from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 load_dotenv()
 
-from agent.graph import WIN, graph
+from agent.graph import LOSE, WIN, graph
 from robot.tools import SIMULATION
 from vision.shell_game import (
     CUP_NAMES,
@@ -18,24 +19,42 @@ from vision.shell_game import (
 )
 
 START_MESSAGE = "I'm done shuffling the cups, find the ball!"
+VIDEOS_DIR = Path(__file__).resolve().parent.parent
+VIDEO = VIDEOS_DIR / "luigi.mp4"
+RESULT_VIDEOS = {
+    WIN: VIDEOS_DIR / "tooBad.mp4",
+    LOSE: VIDEOS_DIR / "youWin.mp4",
+}
 
-st.set_page_config(page_title="Where's the ball?", page_icon="🎯")
+st.set_page_config(
+    page_title="Where's the ball?", page_icon="🎯", layout="wide"
+)
 
 st.markdown(
     """
 <style>
-/* Leave room so the game above is never hidden behind the board. */
-.block-container { padding-bottom: 52vh !important; }
+.block-container {
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
+    max-width: 100% !important;
+}
+[data-testid="stColumn"]:first-child {
+    position: sticky;
+    top: 1rem;
+    align-self: flex-start;
+}
+[data-testid="stColumn"]:first-child video {
+    height: calc(100vh - 2rem);
+    width: 100%;
+    object-fit: cover;
+    border-radius: 14px;
+}
 .magnus-board {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 50vh;
-    z-index: 999;
+    height: 55vh;
     background: #1b1424;
-    border-top: 4px solid #e8b931;
-    padding: 12px 28px 16px;
+    border: 3px solid #e8b931;
+    border-radius: 14px;
+    padding: 12px 22px 16px;
     color: #e9e4f0;
     display: flex;
     flex-direction: column;
@@ -131,30 +150,54 @@ def board_html(body: str) -> str:
     )
 
 
-board_panel = st.empty()
-board_panel.markdown(
-    board_html(
-        '<div class="idle">'
-        "Step right up, step right up! Magnus awaits a challenger..."
-        "</div>"
-    ),
-    unsafe_allow_html=True,
-)
-
-st.image("assets/assistant.png", width=100)
-st.title("Where's the ball?")
-st.write(
-    "Press **Let's go!**, put the ball in plain sight on the table, "
-    "hide it under a cup, then shuffle. When you stop for 3 seconds, "
-    "I find the ball."
-)
-if SIMULATION:
-    st.caption("Simulation mode: recorded videos, the arm does not move.")
-else:
-    st.caption("Live mode: live camera, the arm really moves.")
+def start_game() -> None:
+    st.session_state.run_game = True
 
 
-def play(board: LiveBoard) -> None:
+def show_button(slot, disabled: bool) -> None:
+    slot.button(
+        "Let's go!",
+        icon="🎲",
+        type="primary",
+        width="stretch",
+        on_click=start_game,
+        disabled=disabled,
+        key="go_busy" if disabled else "go",
+    )
+
+
+left, right = st.columns(2, gap="medium")
+
+with left:
+    video_slot = st.empty()
+    video_slot.video(str(VIDEO), autoplay=True, loop=True, muted=True)
+
+with right:
+    playing = bool(st.session_state.get("run_game"))
+    st.title("🎯 Where's the ball?")
+    st.write(
+        "Press **Let's go!**, put the ball in plain sight on the table, "
+        "hide it under a cup, then shuffle. When you stop for 3 seconds, "
+        "I find the ball."
+    )
+    if SIMULATION:
+        st.caption("Simulation mode: recorded videos, the arm does not move.")
+    else:
+        st.caption("Live mode: live camera, the arm really moves.")
+    button_slot = st.empty()
+    show_button(button_slot, disabled=playing)
+    board_panel = st.empty()
+    board_panel.markdown(
+        board_html(
+            '<div class="idle">'
+            "Step right up, step right up! Magnus awaits a challenger..."
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def play(board: LiveBoard) -> str | None:
     """Run one game through the agent graph, showing each step live."""
     verdict = None
     cup = ""
@@ -203,31 +246,25 @@ def play(board: LiveBoard) -> None:
         st.warning("I did not lift any cup. Play again and show the ball.")
     elif verdict == WIN:
         st.success(f"## {verdict}")
-        st.balloons()
     else:
         st.error(f"## {verdict}")
+    return verdict
 
 
-def start_game() -> None:
-    st.session_state.run_game = True
-
-
-if st.session_state.get("run_game"):
+if playing:
     st.session_state.run_game = False
-    board = LiveBoard(board_panel, sys.stdout)
-    board.render()
-    real_stdout = sys.stdout
-    sys.stdout = board
-    try:
-        play(board)
-    finally:
-        sys.stdout = real_stdout
+    with right:
+        board = LiveBoard(board_panel, sys.stdout)
         board.render()
-
-st.button(
-    "Let's go!",
-    icon="🎲",
-    type="primary",
-    width="stretch",
-    on_click=start_game,
-)
+        real_stdout = sys.stdout
+        sys.stdout = board
+        try:
+            verdict = play(board)
+            if verdict in RESULT_VIDEOS:
+                video_slot.video(
+                    str(RESULT_VIDEOS[verdict]), autoplay=True, muted=True
+                )
+        finally:
+            sys.stdout = real_stdout
+            board.render()
+            show_button(button_slot, disabled=False)
