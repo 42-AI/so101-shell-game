@@ -5,7 +5,7 @@ rr.init("cameras", spawn=True)
 caps = {4: cv2.VideoCapture(4), 6: cv2.VideoCapture(6)}
 for i, c in caps.items():
     if not c.isOpened():
-        raise SystemExit(f"Impossible d'ouvrir la caméra {i}")
+        raise SystemExit(f"Cannot open camera {i}")
 
 while True:
     for i, c in caps.items():

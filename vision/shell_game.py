@@ -21,9 +21,9 @@ TrackStream = Iterable[tuple[float, list[Track]]]
 
 CUP_TASKS = ("left_cup", "middle_cup", "right_cup")
 CUP_NAMES = {
-    "left_cup": "de gauche",
-    "middle_cup": "du milieu",
-    "right_cup": "de droite",
+    "left_cup": "left",
+    "middle_cup": "middle",
+    "right_cup": "right",
 }
 SIM_FPS = 20.0
 MIN_BALL_FRAMES = 3
@@ -34,9 +34,9 @@ PUT_DOWN_RATIO = 0.6
 
 Outcome = Literal["ball_found", "lifted_no_ball", "not_lifted"]
 OUTCOME_SENTENCES = {
-    "ball_found": "🎯 La balle est là !",
-    "lifted_no_ball": "👀 Pas de balle sous ce verre...",
-    "not_lifted": "⚠️ Le verre n'a pas bougé : le bras a raté son coup.",
+    "ball_found": "🎯 The ball is here!",
+    "lifted_no_ball": "👀 No ball under this cup...",
+    "not_lifted": "⚠️ The cup did not move: the arm missed.",
 }
 
 
@@ -272,11 +272,11 @@ def ball_position_sentence(
     task: Optional[str], alternative: Optional[str] = None
 ) -> str:
     if task is None:
-        return "Je n'ai pas réussi à voir sous quel verre est la balle."
-    sentence = f"La balle se trouve sous le verre {CUP_NAMES[task]}."
+        return "I could not see which cup hides the ball."
+    sentence = f"The ball is under the {CUP_NAMES[task]} cup."
     if alternative and alternative != task:
         sentence += (
-            f" (J'hésite avec celui {CUP_NAMES[alternative]} :"
-            " ils se sont croisés.)"
+            f" (Or maybe the {CUP_NAMES[alternative]} one:"
+            " they crossed.)"
         )
     return sentence

@@ -17,9 +17,9 @@ from vision.shell_game import (
     ball_position_sentence,
 )
 
-START_MESSAGE = "J'ai fini de mélanger les gobelets, trouve la balle !"
+START_MESSAGE = "I'm done shuffling the cups, find the ball!"
 
-st.set_page_config(page_title="Où est la balle ?", page_icon="🎯")
+st.set_page_config(page_title="Where's the ball?", page_icon="🎯")
 
 st.markdown(
     """
@@ -125,7 +125,7 @@ class LiveBoard(io.TextIOBase):
 def board_html(body: str) -> str:
     return (
         '<div class="magnus-board">'
-        '<div class="title">🎪 Magnus en direct</div>'
+        '<div class="title">🎪 Magnus live</div>'
         f'<div class="scroll"><div>{body}</div></div>'
         "</div>"
     )
@@ -135,30 +135,30 @@ board_panel = st.empty()
 board_panel.markdown(
     board_html(
         '<div class="idle">'
-        "Approchez, approchez ! Magnus attend son adversaire..."
+        "Step right up, step right up! Magnus awaits a challenger..."
         "</div>"
     ),
     unsafe_allow_html=True,
 )
 
 st.image("assets/assistant.png", width=100)
-st.title("Où est la balle ?")
+st.title("Where's the ball?")
 st.write(
-    "Appuie sur **C'est parti !**, pose la balle bien en vue sur la table, "
-    "cache-la sous un gobelet puis mélange. Quand tu t'arrêtes 3 secondes, "
-    "je trouve la balle."
+    "Press **Let's go!**, put the ball in plain sight on the table, "
+    "hide it under a cup, then shuffle. When you stop for 3 seconds, "
+    "I find the ball."
 )
 if SIMULATION:
-    st.caption("Mode simulation : vidéos enregistrées, bras immobile.")
+    st.caption("Simulation mode: recorded videos, the arm does not move.")
 else:
-    st.caption("Mode réel : caméra en direct, le bras bouge vraiment.")
+    st.caption("Live mode: live camera, the arm really moves.")
 
 
 def play(board: LiveBoard) -> None:
     """Run one game through the agent graph, showing each step live."""
     verdict = None
     cup = ""
-    with st.status("Mélange ! Je regarde...", expanded=True) as status:
+    with st.status("Shuffle! I'm watching...", expanded=True) as status:
         for update in graph.stream(
             {"messages": [HumanMessage(START_MESSAGE)]},
             stream_mode="updates",
@@ -174,7 +174,7 @@ def play(board: LiveBoard) -> None:
                             out.get("ball_cup"), out.get("alternative_cup")
                         )
                     )
-                    status.update(label="Je réfléchis...")
+                    status.update(label="Thinking...")
                 elif node == "assistant":
                     message = out["messages"][-1]
                     if message.content:
@@ -184,23 +184,23 @@ def play(board: LiveBoard) -> None:
                         if call["name"] == "pick_and_place":
                             cup = CUP_NAMES.get(call["args"].get("task"), "")
                             status.update(
-                                label=f"Je soulève le verre {cup}..."
+                                label=f"Lifting the {cup} cup..."
                             )
                 elif node == "robot":
-                    st.write(f"🦾 Le bras tente le verre {cup}...")
-                    status.update(label="Je regarde s'il y a la balle...")
+                    st.write(f"🦾 The arm tries the {cup} cup...")
+                    status.update(label="Looking for the ball...")
                 elif node == "verify":
                     if out.get("outcome"):
                         st.write(OUTCOME_SENTENCES[out["outcome"]])
-                    status.update(label="Je réfléchis...")
+                    status.update(label="Thinking...")
                 elif node == "finish":
                     verdict = out.get("verdict")
                     if verdict:
                         board.add("verdict", verdict)
-        status.update(label="Partie terminée", state="complete")
+        status.update(label="Game over", state="complete")
 
     if verdict is None:
-        st.warning("Je n'ai soulevé aucun verre. Rejoue en montrant la balle.")
+        st.warning("I did not lift any cup. Play again and show the ball.")
     elif verdict == WIN:
         st.success(f"## {verdict}")
         st.balloons()
@@ -225,7 +225,7 @@ if st.session_state.get("run_game"):
         board.render()
 
 st.button(
-    "C'est parti !",
+    "Let's go!",
     icon="🎲",
     type="primary",
     width="stretch",

@@ -144,10 +144,10 @@ class TaskLoop:
             controller.set_task(self.task)
             controller.start()
         elif event is RolloutEvent.RESET_FAILED:
-            print("\n!!! Le retour en position initiale a échoué, arrêt.\n")
+            print("\n!!! Going back to the start pose failed, stopping.\n")
             controller.stop()
         elif event in (RolloutEvent.ENGINE_FAILED, RolloutEvent.STRATEGY_FAILED):
-            print(f"\n!!! Erreur, arrêt :\n{controller.failure_traceback}\n")
+            print(f"\n!!! Error, stopping:\n{controller.failure_traceback}\n")
 
     def end_run(self, message: str) -> None:
         self.run_start = None
@@ -165,14 +165,14 @@ class TaskLoop:
             if elapsed < self.duration:
                 continue
             if self.gripper is not None and self.gripper < GRIPPER_CLOSED:
-                self.end_run("Fin de l'essai")
+                self.end_run("Attempt over")
             elif elapsed >= self.duration + self.extra_time:
-                self.end_run("Temps supplémentaire écoulé, la pince lâche le gobelet")
+                self.end_run("Extra time is up, the gripper lets go of the cup")
             elif not self.extended:
                 self.extended = True
                 print(
-                    f"\n=== Temps écoulé mais la pince est occupée : on laisse "
-                    f"finir (max {self.extra_time:.0f} s)\n",
+                    f"\n=== Time is up but the gripper is busy: letting it "
+                    f"finish (max {self.extra_time:.0f} s)\n",
                     flush=True,
                 )
 
@@ -188,7 +188,7 @@ class TaskLoop:
             elif key == KEY_RIGHT:
                 self.move(+1)
             elif key in (b"q", b"Q"):
-                print("\n=== Arrêt demandé\n", flush=True)
+                print("\n=== Stop requested\n", flush=True)
                 self.controller.stop()
                 return
 
@@ -230,7 +230,7 @@ def run(cfg: RolloutConfig) -> None:
         loop.controller.set_task(loop.task)
         loop.controller.start()
 
-        print("\n←/→ : choisir la tasse   q : arrêter")
+        print("\n←/→: choose the cup   q: stop")
         loop.show_selection()
 
         tty.setcbreak(fd)
@@ -244,7 +244,7 @@ def run(cfg: RolloutConfig) -> None:
         strategy.teardown(ctx)
         if cfg.display_data:
             shutdown_visualization(cfg.display_mode)
-    print(f"\n{loop.run_count} essai(s) lancé(s).")
+    print(f"\n{loop.run_count} attempt(s) run.")
 
 
 if __name__ == "__main__":

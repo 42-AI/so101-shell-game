@@ -50,9 +50,9 @@ RECORDINGS_DIR = "recordings"
 CUPS = ("left_cup", "middle_cup", "right_cup")
 MAX_MISSES_PER_CUP = 5
 
-WIN = "J'ai gagné ! 🎉"
-LOSE = "J'ai perdu... 😢"
-CHEAT = "TRICHEUR ! Y'avait pas de balle ! 😡"
+WIN = "I won! 🎉"
+LOSE = "I lost... 😢"
+CHEAT = "CHEATER! There was no ball! 😡"
 
 tools = [pick_and_place]
 llm = ChatGroq(model="qwen/qwen3.8-27b")
@@ -67,7 +67,7 @@ shuffled them. You must find the ball by lifting a cup.
 Personality: a cocky, playful fairground showman. Tease the player \
 gently (never mean), brag when you win, be a funny bad loser when you \
 lose. Comment on the shuffle using the vision stats (fast or slow, many \
-crossings or none). Speak French, use "tu", no pet names (the player can \
+crossings or none). Speak English, no pet names (the player can \
 be anyone). Every message is one or two short sentences.
 
 Tool:
@@ -102,7 +102,7 @@ the second guess of the vision if there is one, otherwise the remaining one.
 won. Concede like a funny bad loser (you found it, but too late).
    - all three cups lifted and no ball under any of them: the ball cannot \
 vanish, so the player CHEATED (hid the ball or took it away). Cry foul \
-loudly and indignantly in French ("Triche !", "Tricheur !"), playful but \
+loudly and indignantly ("Cheater!", "Foul play!"), playful but \
 outraged.
    - the arm keeps missing: concede with a funny excuse.
 """
@@ -161,14 +161,14 @@ def timed(stream, times: list):
 def report_fps(times: list, phase: str) -> None:
     """Print the frame rate the game logic really got during `phase`."""
     if len(times) < 2 or times[-1] <= times[0]:
-        print(f"[vision] ⚠️ presque aucune image reçue pendant {phase}")
+        print(f"[vision] ⚠️ almost no frames received during {phase}")
         return
     fps = (len(times) - 1) / (times[-1] - times[0])
-    print(f"[vision] caméra : {fps:.0f} fps pendant {phase}")
+    print(f"[vision] camera: {fps:.0f} fps during {phase}")
     if fps < MIN_LIVE_FPS:
         print(
-            f"[vision] ⚠️ {fps:.0f} fps seulement (minimum conseillé :"
-            f" {MIN_LIVE_FPS:g}), le suivi peut se tromper"
+            f"[vision] ⚠️ only {fps:.0f} fps (recommended minimum:"
+            f" {MIN_LIVE_FPS:g}), the tracking may be wrong"
         )
 
 
@@ -189,7 +189,7 @@ def watch_live_shuffle():
     except RuntimeError as e:
         print(f"[vision] {e}")
         return None
-    report_fps(times, "le mélange")
+    report_fps(times, "the shuffle")
     return shuffle
 
 
@@ -225,14 +225,14 @@ def perceive(state: AgentState) -> dict:
         }
     if shuffle.stopped_moving:
         how = (
-            f"gobelets immobiles depuis {SHUFFLE_DONE_AFTER_S:g} s, "
-            f"à {shuffle.finished_at:.1f} s"
+            f"cups still for {SHUFFLE_DONE_AFTER_S:g} s, "
+            f"at {shuffle.finished_at:.1f} s"
         )
     elif SIMULATION:
-        how = f"fin de la vidéo à {shuffle.finished_at:.1f} s"
+        how = f"end of the video at {shuffle.finished_at:.1f} s"
     else:
-        how = f"temps écoulé : {shuffle.finished_at:.0f} s"
-    shuffle_end = f"T'as fini de mélanger ! ({how})"
+        how = f"time is up: {shuffle.finished_at:.0f} s"
+    shuffle_end = f"You're done shuffling! ({how})"
     print(f"[vision] {shuffle_end}")
     print(
         "[vision] "
@@ -345,7 +345,7 @@ def judge_live_lift(path: Optional[str]) -> Optional[str]:
     service.stop_recording()
     print(f"[vision] analyzing the filmed lift {path} ...")
     frames = list(recorded_tracks(path))
-    report_fps([t for t, _ in frames], "la levée")
+    report_fps([t for t, _ in frames], "the lift")
     return judge_lift(frames)
 
 

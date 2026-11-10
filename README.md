@@ -159,4 +159,4 @@ SIMULATION=0 uv run streamlit run ui/app.py --server.headless true
 
 `SIMULATION=1` is the default in `.env`, so the arm only moves when you explicitly write `SIMULATION=0`. The cameras are set in `.env`: `AGENT_CAMERA` for the tracking, `ROBOT_CAMERAS` for the arm's policy.
 
-Then open the address printed by Streamlit (usually http://localhost:8501) and press **C'est parti !**.
+Then open the address printed by Streamlit (usually http://localhost:8501) and press **Let's go!**.

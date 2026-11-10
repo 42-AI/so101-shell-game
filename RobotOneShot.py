@@ -177,7 +177,7 @@ class AttemptWatcher:
 
         if self.reopened_at is not None:
             if now - self.reopened_at >= self.after:
-                self.finish("done", "Fin de l'essai")
+                self.finish("done", "Attempt over")
             return
 
         grip = obs[GRIPPER_KEY]
@@ -190,8 +190,8 @@ class AttemptWatcher:
                 if self.step == len(self.STEPS):
                     self.reopened_at = now
                     print(
-                        f"\n=== Pince fermée puis rouverte ({now - self.start:.1f} s), "
-                        f"arrêt dans {self.after:.1f} s\n",
+                        f"\n=== Gripper closed then opened again ({now - self.start:.1f} s), "
+                        f"stopping in {self.after:.1f} s\n",
                         flush=True,
                     )
         else:
@@ -209,7 +209,7 @@ class AttemptWatcher:
             print(f"\n=== Essai : {self.task}\n", flush=True)
         elif event in (RolloutEvent.ENGINE_FAILED, RolloutEvent.STRATEGY_FAILED):
             self.result = "error"
-            print(f"\n!!! Erreur, arrêt :\n{self.controller.failure_traceback}\n")
+            print(f"\n!!! Error, stopping:\n{self.controller.failure_traceback}\n")
 
 
 @parser.wrap()
@@ -252,7 +252,7 @@ def run(cfg: RolloutConfig) -> str | None:
     finally:
         if watcher.result is None:
             watcher.result = "interrupted"
-            print("\n=== Arrêt demandé, retour en position initiale\n", flush=True)
+            print("\n=== Stop requested, going back to the start pose\n", flush=True)
         # Glides home with safe_return, then disconnects the robot.
         strategy.teardown(ctx)
         if cfg.display_data:
@@ -266,7 +266,7 @@ if __name__ == "__main__":
     AFTER_S, args = pop_flag(args, "after", AFTER_S)
     cup, args = pop_flag(args, "cup", DEFAULT_CUP, cast=str)
     if cup not in POSITIONS:
-        sys.exit(f"--cup doit valoir {', '.join(POSITIONS)} (reçu : {cup})")
+        sys.exit(f"--cup must be one of {', '.join(POSITIONS)} (got: {cup})")
     if not any(arg.startswith("--task=") for arg in args):
         args.append(f"--task={task_for(cup)}")
     # The run length is handled by AttemptWatcher, so lerobot runs without
@@ -274,5 +274,5 @@ if __name__ == "__main__":
     sys.argv = [sys.argv[0], *with_defaults(args), "--duration=0"]
     register_third_party_plugins()
     result = run()
-    print(f"\nRésultat : {result}")
+    print(f"\nResult: {result}")
     sys.exit(EXIT_CODES.get(result, 1))
