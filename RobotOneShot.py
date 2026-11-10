@@ -85,7 +85,7 @@ DEFAULT_ARGS = [
     "--robot.cameras={front: {type: opencv, index_or_path: "
     "/dev/v4l/by-id/usb-icSpring_icspring_camera_20240307110322-video-index0, "
     "width: 640, height: 480, fps: 30}, iphone: {type: opencv, "
-    "index_or_path: /dev/video20, width: 640, height: 480, fps: 30}}",
+    "index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}",
     '--rename_map={"observation.images.front": "observation.images.camera1", '
     '"observation.images.iphone": "observation.images.camera2"}',
     "--display_data=false",
