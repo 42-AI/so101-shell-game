@@ -78,7 +78,7 @@ EXIT_CODES = {"done": 0, "timeout": 2}
 
 DEFAULT_ARGS = [
     "--strategy.type=base",
-    "--policy.path=/home/rbalazs/outputs/train/smolvla_demotrim/checkpoints/last/pretrained_model",
+    "--policy.path=/home/rbalazs/outputs/train/smolvla_demotrim_aug/checkpoints/last/pretrained_model",
     "--robot.type=so101_follower",
     "--robot.port=/dev/ttyACM0",
     "--robot.id=magnus_follower",

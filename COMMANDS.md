@@ -21,21 +21,13 @@ wandb login
 
 Pour que deux programmes lisent l'image de DroidCam en même temps. À refaire après chaque redémarrage. DroidCam doit déjà tourner.
 
-1. Créer les deux périphériques (sans couper DroidCam) :
+1. Lancer la copie (demande le mot de passe sudo la première fois, laisser le terminal ouvert, `Ctrl+C` pour arrêter) :
 
 ```bash
-sudo /usr/bin/python3 -I v4l2lb_add.py 20 21
+./dup_droidcam.sh
 ```
 
-2. Lancer la copie (laisser le terminal ouvert, `Ctrl+C` pour arrêter) :
-
-```bash
-/usr/bin/ffmpeg -hide_banner -loglevel warning -f v4l2 -input_format yuyv422 -i /dev/video6 \
-  -map 0:v -c:v rawvideo -pix_fmt yuyv422 -f v4l2 /dev/video20 \
-  -map 0:v -c:v rawvideo -pix_fmt yuyv422 -f v4l2 /dev/video21
-```
-
-3. Vérifier (`q` pour fermer une fenêtre) :
+2. Vérifier (`q` pour fermer une fenêtre) :
 
 ```bash
 ffplay -window_title video20 -f v4l2 /dev/video20 &
@@ -163,7 +155,7 @@ lerobot-rollout \
   --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
   --task="Pick up the left cup and put it down" \
   --duration=60 \
-  --display_data=true
+  --display_data=tru
 ```
 
 ## Évaluation (10 épisodes par position, enregistrés sur le hub)
@@ -190,3 +182,5 @@ done
 
 ~/miniforge3/envs/lerobot/bin/ffplay -fflags nobuffer -flags low_delay -framedrop
 -f v4l2 -input_format yuyv422 -video_size 640x480 -i /dev/video4
+
+sudo /usr/bin/python3 -I /home/rbalazs/Bureau/robotical/v4l2lb_add.py 20 21

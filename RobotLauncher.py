@@ -37,13 +37,13 @@ GRIPPER_OPEN = 45.0
 
 DEFAULT_ARGS = [
     "--strategy.type=base",
-    "--policy.path=outputs/train/smolvla_demomodel/checkpoints/last/pretrained_model",
+    "--policy.path=/home/rbalazs/outputs/train/smolvla_demotrim_aug/checkpoints/last/pretrained_model",
     "--robot.type=so101_follower",
-    "--robot.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B7B016645-if00",
+    "--robot.port=/dev/ttyACM0",
     "--robot.id=magnus_follower",
     "--robot.cameras={front: {type: opencv, index_or_path: /dev/video4, "
     "width: 640, height: 480, fps: 30}, iphone: {type: opencv, "
-    "index_or_path: /dev/video6, width: 640, height: 480, fps: 30}}",
+    "index_or_path: /dev/video20, width: 640, height: 480, fps: 30}}",
     '--rename_map={"observation.images.front": "observation.images.camera1", '
     '"observation.images.iphone": "observation.images.camera2"}',
     f"--task=Pick up the {START_POSITION} cup and put it down",
