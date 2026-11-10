@@ -30,6 +30,7 @@ MIN_BALL_FRAMES = 3
 SHUFFLE_DONE_AFTER_S = 3.0
 CROSS_PIXELS = 70.0
 LIFT_PIXELS = 30.0
+PUT_DOWN_RATIO = 0.6
 
 Outcome = Literal["ball_found", "lifted_no_ball", "not_lifted"]
 OUTCOME_SENTENCES = {
@@ -239,7 +240,9 @@ def follow_shuffle(stream: TrackStream) -> ShuffleResult:
 
 
 def judge_lift(stream: TrackStream) -> Outcome:
-    start: dict[int, tuple[int, int]] = {}
+    start_bottom: dict[int, int] = {}
+    highest: dict[int, int] = {}
+    lowest_after: dict[int, int] = {}
     lifted = False
     streak = 0
     for _, tracks in stream:
@@ -252,8 +255,15 @@ def judge_lift(stream: TrackStream) -> Outcome:
         for cup in tracks:
             if cup.label != CUP_LABEL or cup.track_id is None:
                 continue
-            x0, y0 = start.setdefault(cup.track_id, cup.center)
-            if np.hypot(cup.center[0] - x0, cup.center[1] - y0) >= LIFT_PIXELS:
+            i, bottom = cup.track_id, cup.bbox[3]
+            start = start_bottom.setdefault(i, bottom)
+            if bottom < highest.get(i, bottom + 1):
+                highest[i] = bottom
+                lowest_after[i] = bottom
+            lowest_after[i] = max(lowest_after[i], bottom)
+            rise = start - highest[i]
+            descent = lowest_after[i] - highest[i]
+            if rise >= LIFT_PIXELS and descent >= PUT_DOWN_RATIO * rise:
                 lifted = True
     return "lifted_no_ball" if lifted else "not_lifted"
 

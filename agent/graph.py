@@ -9,7 +9,6 @@ import torch
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from langchain_groq import ChatGroq
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
@@ -58,9 +57,6 @@ CHEAT = "TRICHEUR ! Y'avait pas de balle ! 😡"
 tools = [pick_and_place]
 llm = ChatGroq(model="qwen/qwen3.8-27b")
 llm_with_tools = llm.bind_tools(tools, parallel_tool_calls=False)
-llm_must_lift = llm.bind_tools(
-    tools, tool_choice="required", parallel_tool_calls=False
-)
 llm_talk_only = llm.bind_tools(tools, tool_choice="none")
 FAKE_TOOL_CALL = re.compile(r"<tool_call>.*?(</tool_call>|$)", re.DOTALL)
 
@@ -119,7 +115,9 @@ class AgentState(MessagesState):
     tries: int
     misses: int
     lifted_cups: list[str]
+    tried_cups: list[str]
     outcome: Optional[str]
+    found: bool
     won: bool
     cheated: bool
     game_over: bool
@@ -200,7 +198,9 @@ def perceive(state: AgentState) -> dict:
         "tries": 0,
         "misses": 0,
         "lifted_cups": [],
+        "tried_cups": [],
         "outcome": None,
+        "found": False,
         "won": False,
         "cheated": False,
         "game_over": False,
@@ -279,12 +279,6 @@ def assistant(state: AgentState) -> dict:
         response.tool_calls = []
     else:
         response = invoke_llm(llm_with_tools, messages)
-        if not response.tool_calls:
-            print("[agent] no lift requested, forcing one")
-            forced = invoke_llm(llm_must_lift, messages)
-            if response.content and not forced.content:
-                forced.content = response.content
-            response = forced
     if isinstance(response.content, str):
         response.content = FAKE_TOOL_CALL.sub("", response.content).strip()
     return {"messages": [response]}
@@ -380,6 +374,9 @@ def verify(state: AgentState) -> dict:
     print(f"[vision] {OUTCOME_SENTENCES[outcome]}")
 
     lifted = list(state.get("lifted_cups", []))
+    tried = list(state.get("tried_cups", []))
+    if cup not in tried:
+        tried.append(cup)
     misses = state.get("misses", 0)
     if outcome == "not_lifted":
         misses += 1
@@ -429,7 +426,9 @@ def verify(state: AgentState) -> dict:
         "tries": tries,
         "misses": misses,
         "lifted_cups": lifted,
+        "tried_cups": tried,
         "outcome": outcome,
+        "found": found,
         "won": won,
         "cheated": cheated,
         "game_over": game_over,
@@ -439,9 +438,11 @@ def verify(state: AgentState) -> dict:
 
 
 def finish(state: AgentState) -> dict:
+    """The game ends as soon as Qwen stops calling the tool."""
+    all_tried = all(c in state.get("tried_cups", []) for c in CUPS)
     if state.get("won"):
         verdict = WIN
-    elif state.get("cheated"):
+    elif state.get("cheated") or (not state.get("found") and all_tried):
         verdict = CHEAT
     else:
         verdict = LOSE
@@ -471,9 +472,7 @@ builder.add_edge("robot", "verify")
 builder.add_edge("verify", "assistant")
 builder.add_edge("finish", END)
 
-graph = builder.compile(checkpointer=MemorySaver()).with_config(
-    recursion_limit=100
-)
+graph = builder.compile().with_config(recursion_limit=100)
 
 if __name__ == "__main__":
     path = "agent/robot_agent.png"

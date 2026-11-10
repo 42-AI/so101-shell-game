@@ -1,7 +1,6 @@
 import html
 import io
 import sys
-import uuid
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -157,13 +156,11 @@ else:
 
 def play(board: LiveBoard) -> None:
     """Run one game through the agent graph, showing each step live."""
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
     verdict = None
     cup = ""
     with st.status("Mélange ! Je regarde...", expanded=True) as status:
         for update in graph.stream(
             {"messages": [HumanMessage(START_MESSAGE)]},
-            config,
             stream_mode="updates",
         ):
             board.render()
@@ -226,18 +223,11 @@ if st.session_state.get("run_game"):
     finally:
         sys.stdout = real_stdout
         board.render()
-    st.button(
-        "Rejouer",
-        icon="🔁",
-        type="primary",
-        width="stretch",
-        on_click=start_game,
-    )
-else:
-    st.button(
-        "C'est parti !",
-        icon="🎲",
-        type="primary",
-        width="stretch",
-        on_click=start_game,
-    )
+
+st.button(
+    "C'est parti !",
+    icon="🎲",
+    type="primary",
+    width="stretch",
+    on_click=start_game,
+)
