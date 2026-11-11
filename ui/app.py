@@ -21,10 +21,6 @@ from vision.shell_game import (
 START_MESSAGE = "I'm done shuffling the cups, find the ball!"
 VIDEOS_DIR = Path(__file__).resolve().parent.parent
 VIDEO = VIDEOS_DIR / "luigi.mp4"
-RESULT_VIDEOS = {
-    WIN: VIDEOS_DIR / "tooBad.mp4",
-    LOSE: VIDEOS_DIR / "youWin.mp4",
-}
 
 st.set_page_config(
     page_title="Where's the ball?", page_icon="🎯", layout="wide"
@@ -169,8 +165,7 @@ def show_button(slot, disabled: bool) -> None:
 left, right = st.columns(2, gap="medium")
 
 with left:
-    video_slot = st.empty()
-    video_slot.video(str(VIDEO), autoplay=True, loop=True, muted=True)
+    st.video(str(VIDEO), autoplay=True, loop=True, muted=True)
 
 with right:
     playing = bool(st.session_state.get("run_game"))
@@ -259,11 +254,7 @@ if playing:
         real_stdout = sys.stdout
         sys.stdout = board
         try:
-            verdict = play(board)
-            if verdict in RESULT_VIDEOS:
-                video_slot.video(
-                    str(RESULT_VIDEOS[verdict]), autoplay=True, muted=True
-                )
+            play(board)
         finally:
             sys.stdout = real_stdout
             board.render()
