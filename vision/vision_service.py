@@ -15,7 +15,7 @@ from vision.camera import OpenCVCamera, StaticImageCamera, VideoFileCamera
 
 BALL_LABEL = "ball-magnus"
 CUP_LABEL = "cup"
-CLASS_THRESHOLDS = {BALL_LABEL: 0.40, CUP_LABEL: 0.70}
+CLASS_THRESHOLDS = {BALL_LABEL: 0.40, CUP_LABEL: 0.80}
 MAX_OBJECTS = {BALL_LABEL: 1, CUP_LABEL: 3}
 DETECT_CONF = 0.01
 MAX_JUMP_PIXELS = 200.0
@@ -25,6 +25,11 @@ VELOCITY_SMOOTHING = 0.5
 RECENT_S = 0.1
 RECENT_JUMP_PIXELS = 80.0
 STILL_PIXELS = 15.0
+YOLO_TRACKERS = {
+    "bytetrack": Path(__file__).with_name("bytetrack_cups.yaml"),
+    "botsort": Path(__file__).with_name("botsort_cups.yaml"),
+}
+YOLO_TRACK_CONF = 0.1
 MAX_FPS = 30.0
 
 COLORS = {BALL_LABEL: (0, 140, 255), CUP_LABEL: (80, 200, 80)}
@@ -286,14 +291,23 @@ class ObjectTracker:
         model_path: str = "best.pt",
         imgsz: int = 640,
         device: Optional[str] = None,
+        tracker: str = "custom",
     ) -> None:
+        if tracker != "custom" and tracker not in YOLO_TRACKERS:
+            raise ValueError(
+                f"TRACKER must be custom or one of {list(YOLO_TRACKERS)}"
+            )
         self.model = YOLO(model_path, task="detect")
         self.imgsz = imgsz
         self.device = device
+        self.tracker = tracker
         self._assigners: dict[str, _IdAssigner] = {}
 
     def reset(self) -> None:
         self._assigners = {}
+        predictor = getattr(self.model, "predictor", None)
+        for t in getattr(predictor, "trackers", None) or []:
+            t.reset()
 
     def detect(
         self, frame: np.ndarray
@@ -319,7 +333,52 @@ class ObjectTracker:
             by_label.setdefault(label, []).append((conf, bbox))
         return by_label
 
+    def _process_yolo(self, frame: np.ndarray) -> list[Track]:
+        result = self.model.track(
+            frame,
+            persist=True,
+            tracker=str(YOLO_TRACKERS[self.tracker]),
+            conf=YOLO_TRACK_CONF,
+            imgsz=self.imgsz,
+            device=self.device,
+            verbose=False,
+        )[0]
+        boxes = result.boxes
+        if boxes.id is None:
+            return []
+        by_label: dict[str, list] = {}
+        for cls, conf, xyxy, tid in zip(
+            boxes.cls.tolist(),
+            boxes.conf.tolist(),
+            boxes.xyxy.tolist(),
+            boxes.id.int().tolist(),
+        ):
+            label = self.model.names[int(cls)]
+            threshold = CLASS_THRESHOLDS.get(label)
+            if threshold is None or conf < threshold:
+                continue
+            bbox = tuple(int(v) for v in xyxy)
+            by_label.setdefault(label, []).append((conf, bbox, tid))
+        tracks: list[Track] = []
+        for label, dets in by_label.items():
+            limit = MAX_OBJECTS.get(label)
+            for conf, (x1, y1, x2, y2), tid in sorted(
+                dets, key=lambda d: d[0], reverse=True
+            )[:limit]:
+                tracks.append(
+                    Track(
+                        track_id=tid,
+                        label=label,
+                        confidence=round(conf, 3),
+                        bbox=(x1, y1, x2, y2),
+                        center=((x1 + x2) // 2, (y1 + y2) // 2),
+                    )
+                )
+        return tracks
+
     def process(self, frame: np.ndarray, now: float) -> list[Track]:
+        if self.tracker != "custom":
+            return self._process_yolo(frame)
         by_label = self.detect(frame)
         tracks: list[Track] = []
         for label, detections in by_label.items():
@@ -390,6 +449,7 @@ def make_tracker(
         model_path=model_path or os.environ.get("DETECTOR_MODEL", "best.pt"),
         imgsz=int(os.environ.get("DETECTOR_IMGSZ", "640")),
         device=device or ("cpu" if cpu else None),
+        tracker=os.environ.get("TRACKER", "custom"),
     )
 
 
