@@ -50,9 +50,15 @@ RECORDINGS_DIR = "recordings"
 CUPS = ("left_cup", "middle_cup", "right_cup")
 MAX_MISSES_PER_CUP = 5
 
-WIN = "I won! 🎉"
-LOSE = "I lost... 😢"
-CHEAT = "CHEATER! There was no ball! 😡"
+WIN = "I won!"
+LOSE = "I lost..."
+CHEAT = "CHEATER! There was no ball!"
+# What Luigi says at the end, by how many cups he lifted to find the ball.
+CUPS_COMMENTS = {
+    1: "First cup, first try. Too easy!",
+    2: "Ah well, you can't always get it on the first try...",
+    3: "Oh la la, I had to test them all!",
+}
 
 tools = [pick_and_place]
 llm = ChatGroq(model="qwen/qwen3.8-27b")
@@ -123,6 +129,7 @@ class AgentState(MessagesState):
     game_over: bool
     lift_recording: Optional[str]
     verdict: Optional[str]
+    cups_comment: Optional[str]
 
 
 @lru_cache
@@ -161,13 +168,13 @@ def timed(stream, times: list):
 def report_fps(times: list, phase: str) -> None:
     """Print the frame rate the game logic really got during `phase`."""
     if len(times) < 2 or times[-1] <= times[0]:
-        print(f"[vision] ⚠️ almost no frames received during {phase}")
+        print(f"[vision] almost no frames received during {phase}")
         return
     fps = (len(times) - 1) / (times[-1] - times[0])
     print(f"[vision] camera: {fps:.0f} fps during {phase}")
     if fps < MIN_LIVE_FPS:
         print(
-            f"[vision] ⚠️ only {fps:.0f} fps (recommended minimum:"
+            f"[vision] only {fps:.0f} fps (recommended minimum:"
             f" {MIN_LIVE_FPS:g}), the tracking may be wrong"
         )
 
@@ -446,8 +453,15 @@ def finish(state: AgentState) -> dict:
         verdict = CHEAT
     else:
         verdict = LOSE
+    comment = None
+    if state.get("found"):
+        comment = CUPS_COMMENTS.get(len(state.get("lifted_cups", [])))
     print(f"[game] {verdict}")
-    return {"verdict": verdict, "messages": [AIMessage(verdict)]}
+    return {
+        "verdict": verdict,
+        "cups_comment": comment,
+        "messages": [AIMessage(verdict)],
+    }
 
 
 builder = StateGraph(AgentState)

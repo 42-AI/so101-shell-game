@@ -10,20 +10,15 @@ from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 load_dotenv()
 
-from agent.graph import LOSE, WIN, graph
-from robot.tools import SIMULATION
-from vision.shell_game import (
-    CUP_NAMES,
-    OUTCOME_SENTENCES,
-    ball_position_sentence,
-)
+from agent.graph import graph  # noqa: E402
+from robot.tools import SIMULATION  # noqa: E402
 
 START_MESSAGE = "I'm done shuffling the cups, find the ball!"
 VIDEOS_DIR = Path(__file__).resolve().parent.parent
 VIDEO = VIDEOS_DIR / "luigi.mp4"
 
 st.set_page_config(
-    page_title="Where's the ball?", page_icon="🎯", layout="wide"
+    page_title="Where's the ball?", layout="wide"
 )
 
 st.markdown(
@@ -78,7 +73,7 @@ st.markdown(
 .magnus-board .magnus {
     font-size: 1.9rem;
     font-weight: 700;
-    color: #ffd54a;
+    color: #25862f;
     margin: 14px 0;
     line-height: 1.3;
 }
@@ -128,10 +123,7 @@ class LiveBoard(io.TextIOBase):
         if get_script_run_ctx(suppress_warning=True) is None:
             return
         body = "".join(
-            f'<div class="{kind}">'
-            + ("🎪 " if kind == "magnus" else "")
-            + html.escape(text)
-            + "</div>"
+            f'<div class="{kind}">{html.escape(text)}</div>'
             for kind, text in self.entries
         )
         self.panel.markdown(board_html(body), unsafe_allow_html=True)
@@ -140,7 +132,7 @@ class LiveBoard(io.TextIOBase):
 def board_html(body: str) -> str:
     return (
         '<div class="magnus-board">'
-        '<div class="title">🎪 Magnus live</div>'
+        '<div class="title">Magnus live</div>'
         f'<div class="scroll"><div>{body}</div></div>'
         "</div>"
     )
@@ -153,7 +145,6 @@ def start_game() -> None:
 def show_button(slot, disabled: bool) -> None:
     slot.button(
         "Let's go!",
-        icon="🎲",
         type="primary",
         width="stretch",
         on_click=start_game,
@@ -169,7 +160,7 @@ with left:
 
 with right:
     playing = bool(st.session_state.get("run_game"))
-    st.title("🎯 Where's the ball?")
+    st.title("Where's the ball?")
     st.write(
         "Press **Let's go!**, put the ball in plain sight on the table, "
         "hide it under a cup, then shuffle. When you stop for 3 seconds, "
@@ -192,58 +183,29 @@ with right:
     )
 
 
-def play(board: LiveBoard) -> str | None:
+def play(board: LiveBoard) -> None:
     """Run one game through the agent graph, showing each step live."""
     verdict = None
-    cup = ""
-    with st.status("Shuffle! I'm watching...", expanded=True) as status:
-        for update in graph.stream(
-            {"messages": [HumanMessage(START_MESSAGE)]},
-            stream_mode="updates",
-        ):
-            board.render()
-            for node, out in update.items():
-                if node == "perceive":
-                    if out.get("shuffle_end"):
-                        st.write("✋ " + out["shuffle_end"])
-                    st.write(
-                        "🔍 "
-                        + ball_position_sentence(
-                            out.get("ball_cup"), out.get("alternative_cup")
-                        )
-                    )
-                    status.update(label="Thinking...")
-                elif node == "assistant":
-                    message = out["messages"][-1]
-                    if message.content:
-                        st.write("🤖 " + message.content)
-                        board.add("magnus", message.content)
-                    for call in message.tool_calls:
-                        if call["name"] == "pick_and_place":
-                            cup = CUP_NAMES.get(call["args"].get("task"), "")
-                            status.update(
-                                label=f"Lifting the {cup} cup..."
-                            )
-                elif node == "robot":
-                    st.write(f"🦾 The arm tries the {cup} cup...")
-                    status.update(label="Looking for the ball...")
-                elif node == "verify":
-                    if out.get("outcome"):
-                        st.write(OUTCOME_SENTENCES[out["outcome"]])
-                    status.update(label="Thinking...")
-                elif node == "finish":
-                    verdict = out.get("verdict")
-                    if verdict:
-                        board.add("verdict", verdict)
-        status.update(label="Game over", state="complete")
-
+    for update in graph.stream(
+        {"messages": [HumanMessage(START_MESSAGE)]},
+        stream_mode="updates",
+    ):
+        board.render()
+        for node, out in update.items():
+            if node == "assistant":
+                message = out["messages"][-1]
+                if message.content:
+                    board.add("magnus", message.content)
+            elif node == "finish":
+                if out.get("cups_comment"):
+                    board.add("magnus", out["cups_comment"])
+                verdict = out.get("verdict")
+                if verdict:
+                    board.add("verdict", verdict)
     if verdict is None:
-        st.warning("I did not lift any cup. Play again and show the ball.")
-    elif verdict == WIN:
-        st.success(f"## {verdict}")
-    else:
-        st.error(f"## {verdict}")
-    return verdict
+        board.add(
+            "log", "I did not lift any cup. Play again and show the ball."
+        )
 
 
 if playing:

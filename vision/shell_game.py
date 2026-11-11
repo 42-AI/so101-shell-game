@@ -34,9 +34,9 @@ PUT_DOWN_RATIO = 0.6
 
 Outcome = Literal["ball_found", "lifted_no_ball", "not_lifted"]
 OUTCOME_SENTENCES = {
-    "ball_found": "🎯 The ball is here!",
-    "lifted_no_ball": "👀 No ball under this cup...",
-    "not_lifted": "⚠️ The cup did not move: the arm missed.",
+    "ball_found": "The ball is here!",
+    "lifted_no_ball": "No ball under this cup...",
+    "not_lifted": "The cup did not move: the arm missed.",
 }
 
 
@@ -50,6 +50,7 @@ class BallFollower:
         self.crossings = 0
         self._near: set[int] = set()
         self._frame = 0
+        self._ball_streak = 0
 
     def update(self, tracks: list[Track], t: float = 0.0) -> None:
         cups = [c for c in tracks if c.label == CUP_LABEL]
@@ -58,7 +59,11 @@ class BallFollower:
             if cup.track_id is not None:
                 self.cups_last[cup.track_id] = (cup.center, self._frame)
 
-        if balls:
+        self._ball_streak = self._ball_streak + 1 if balls else 0
+        ball_back = self.target_id is None or (
+            self._ball_streak >= MIN_BALL_FRAMES
+        )
+        if balls and ball_back:
             self.ball_last = max(balls, key=lambda b: b.confidence).center
             self._start_over()
         elif self.ball_last is not None and self.target_id is None and cups:

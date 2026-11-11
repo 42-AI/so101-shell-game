@@ -140,6 +140,9 @@ def pick_and_place(
             "cup was put down, the arm went back to its start pose."
         )
     if res.returncode != 0:
-        print(f"[robot] {task} failed (exit {res.returncode}):\n{res.stderr[-800:]}")
+        print(
+            f"[robot] {task} failed (exit {res.returncode}):\n"
+            f"{res.stderr[-800:]}"
+        )
         return f"{task} failed: {res.stderr[-800:]}"
     return f"{task} done."
