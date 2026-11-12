@@ -1,0 +1,33 @@
+Les noeuds du graphe de l'agent (agent/graph.py)
+================================================
+
+perceive   Regarde le melange (video en simulation, camera en live) et dit au
+           LLM sous quel verre est la balle, avec eventuellement un 2e choix.
+
+assistant  Le LLM (Magnus). Il choisit quel verre soulever et dit une phrase.
+           Quand la partie est finie, il ne fait plus que reagir.
+
+refuse     Bloque le LLM s'il redemande un verre deja souleve. Le bras ne
+           bouge pas et on revient a assistant.
+
+film       En live, lance l'enregistrement de la camera juste avant que le
+           bras bouge. En simulation, il ne fait rien.
+
+robot      Execute pick_and_place : le bras souleve le verre choisi.
+
+verify     Regarde la levee : balle trouvee, pas de balle, ou bras rate.
+           Applique les regles (gagne, perdu, triche), puis on revient a
+           assistant.
+
+finish     Donne le verdict (I won! / I lost... / CHEATER!) et la phrase sur
+           le nombre de verres souleves.
+
+
+Generer l'image du graphe (agent/robot_agent.png)
+-------------------------------------------------
+
+Depuis la racine du projet :
+
+    PYTHONPATH=ui:. .venv/bin/python -m agent.graph
+
+Il faut Internet : l'image est fabriquee par le service en ligne mermaid.ink.

@@ -1,14 +1,3 @@
-"""Trim the idle start of each episode of a LeRobot dataset (and optionally drop episodes).
-
-An episode starts at the first frame where the action moves more than THRESH
-(degrees) away from its first value, minus MARGIN frames.
-With --end-margin, it ends END_MARGIN frames after the last frame where the action
-is more than THRESH away from its last value.
-
-Usage (conda env `lerobot`):
-    python trim_dataset.py SRC_REPO DST_REPO [--drop 0 8 14] [--thresh 2] [--margin 10] [--end-margin 19] [--dry-run]
-"""
-
 import argparse
 
 import numpy as np
@@ -85,7 +74,7 @@ def main():
                 if k in DEFAULT_KEYS:
                     continue
                 v = item[k]
-                if k in cam_keys:  # CHW float [0,1] -> HWC uint8
+                if k in cam_keys:
                     v = (v.permute(1, 2, 0) * 255).round().clamp(0, 255).to(torch.uint8).numpy()
                 elif isinstance(v, torch.Tensor):
                     v = v.numpy()

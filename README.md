@@ -131,77 +131,32 @@ During recording, use the keyboard:
 - **Left Arrow (`←`)** : delete the current episode and retry
 - **Escape (`ESC`)** : stop, encode videos, and upload
 
-## AI agent
+# AI agent: the shell game
 
-You can run the chatbot agent with the command:
+Magnus watches you shuffle three cups, then lifts them one by one to find the ball.
 
-```bash
-uv run streamlit run ui/chat_interface.py
-```
-
-If you want to use the args, you can run this command:
+First, copy the configuration and fill in your `GROQ_API_KEY`:
 
 ```bash
-uv run streamlit run ui/chat_interface.py -- --cpu
-uv run streamlit run ui/chat_interface.py -- --camera-index 4
+cp .env.example .env
 ```
 
-You need to put `--` one time more to tell to streamlit that it is not an argument from streamlit but from our project!
+### Simulation
 
-# Do your own tests!
+Recorded videos instead of the camera, the arm does not move (YOLO `best.pt` on CPU):
 
-Now, you need to open the localhost and you can talk to the agent.
-For example, you can ask him "What do you see?".
+```bash
+uv run streamlit run ui/app.py --server.headless true
+```
 
+### Live
 
+Live camera and real arm (YOLO `best.engine` on an NVIDIA GPU):
 
-## POLICY
+```bash
+SIMULATION=0 uv run streamlit run ui/app.py --server.headless true
+```
 
-lerobot-rollout \
-  --strategy.type=base \
-  --robot.type=so_follower \
-  --robot.port=<your_robot_port> \
-  --robot.cameras="{ <camera_1>: {type: opencv, index_or_path: <index_or_path>, width: 640, height: 480, fps: 30}, <camera_2>: {type: opencv, index_or_path: <index_or_path>, width: 640, height: 480, fps: 30}}" \
-  --policy.path=callmeeric5/smolvla_pick_cup \
-  --task="Grab the right cup then put it in the square" \
-  --duration=60
+`SIMULATION=1` is the default in `.env`, so the arm only moves when you explicitly write `SIMULATION=0`. The cameras are set in `.env`: `AGENT_CAMERA` for the tracking, `ROBOT_CAMERAS` for the arm's policy.
 
-
-lerobot-rollout \
-    --strategy.type=episodic \
-    --policy.path=./smolvla_pick_cup_new \
-    --robot.type=so100_follower \
-    --robot.port=/dev/ttyACM1 \
-    --robot.id=magnus_follower \
-    --teleop.type=so100_leader \
-    --teleop.port=/dev/ttyACM0 \
-    --teleop.id=magnus_leader \
-    --dataset.repo_id=rbalazs/rollout_eval_pick_cup_20260815_134234 \
-    --dataset.num_episodes=20 \
-    --dataset.episode_time_s=30 \
-    --dataset.reset_time_s=20 \
-    --dataset.single_task="Grab the cup then put in the square" \
-    --robot.cameras="{phone: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}, side: {type: opencv, index_or_path: /dev/video8, width: 640, height: 480, fps: 30}}" \
-    --resume=true \
-    --dataset.root=./data/rollout_eval_pick_cup
-
-
-
-lerobot-record \
-    --robot.type=so100_follower \
-    --robot.port=/dev/ttyACM1 \
-    --robot.id=magnus_follower \
-    --robot.cameras="{phone: {type: opencv, index_or_path: /dev/video6, width: 640, height: 480, fps: 30}, side: {type: opencv, index_or_path: /dev/video8, width: 640, height: 480, fps: 30}}" \
-    --teleop.type=so100_leader \
-    --teleop.port=/dev/ttyACM0 \
-    --teleop.id=magnus_leader \
-    --display_data=true \
-    --dataset.repo_id=rbalazs/rollout_eval_pick_cup_20260815_134234 \
-    --dataset.root=./data/rollout_eval_pick_cup \
-    --dataset.num_episodes=2 \
-    --dataset.single_task="Grab the cup then put in the square" \
-    --dataset.streaming_encoding=true \
-    --dataset.encoder_threads=2 \
-    --dataset.episode_time_s=120 \
-    --dataset.reset_time_s=10 \
-    --resume=false
+Then open the address printed by Streamlit (usually http://localhost:8501) and press **Let's go!**.

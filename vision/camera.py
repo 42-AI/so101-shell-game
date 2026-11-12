@@ -21,6 +21,7 @@ class OpenCVCamera:
 
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
         if not self.cap.isOpened():
             raise RuntimeError(f"Cannot open camera index {self.camera_index}")
@@ -30,7 +31,6 @@ class OpenCVCamera:
             self.cap.read()
 
     def read(self) -> np.ndarray:
-        # Reopen if a previous reopen failed (e.g. camera still busy).
         self.open()
         ret, frame = self.cap.read()
         if not ret:
@@ -55,3 +55,49 @@ class StaticImageCamera:
 
     def release(self) -> None:
         pass
+
+
+class VideoFileCamera:
+    def __init__(self, video_path: str) -> None:
+        self.video_path = video_path
+        self.cap = None
+        self.open()
+
+    def open(self) -> None:
+        if self.cap is not None and self.cap.isOpened():
+            return
+        self.cap = cv2.VideoCapture(self.video_path)
+        if not self.cap.isOpened():
+            raise RuntimeError(f"Cannot open video {self.video_path}")
+        self.fps = self.cap.get(cv2.CAP_PROP_FPS) or 30.0
+        self.n_frames = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        self._restart()
+
+    def _restart(self) -> None:
+        self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        self._pos = 0
+        self._t0 = time.monotonic()
+
+    def read(self) -> np.ndarray:
+        self.open()
+        target = int((time.monotonic() - self._t0) * self.fps)
+        if self.n_frames > 0 and target >= self.n_frames:
+            self._restart()
+            target = 0
+        if self._pos > target:
+            time.sleep((self._pos - target) / self.fps)
+        while self._pos < target:
+            self.cap.grab()
+            self._pos += 1
+        ret, frame = self.cap.read()
+        self._pos += 1
+        if not ret:
+            self._restart()
+            ret, frame = self.cap.read()
+            self._pos += 1
+            if not ret:
+                raise RuntimeError(f"Failed to read {self.video_path}")
+        return frame
+
+    def release(self) -> None:
+        self.cap.release()
