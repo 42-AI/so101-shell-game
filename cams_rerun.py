@@ -1,4 +1,5 @@
-import cv2, rerun as rr
+import cv2
+import rerun as rr
 
 rr.init("cameras", spawn=True)
 

@@ -15,7 +15,6 @@ from lerobot.rollout import (
 )
 from lerobot.rollout.controller import RolloutController, RolloutEvent
 
-from lerobot.scripts import lerobot_rollout
 from lerobot.utils.import_utils import register_third_party_plugins
 from lerobot.utils.process import ProcessSignalHandler
 from lerobot.utils.robot_utils import precise_sleep
