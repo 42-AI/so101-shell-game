@@ -19,11 +19,8 @@ jobs:
                   version: "latest"
                   enable-cache: true
 
-            - name: Install dependencies
-              run: uv sync
-
             - name: Check flake8
-              run: uv run flake8 --max-line-length=120 --exclude=.venv,tests/output_validator.py .
+              run: uv run --no-project --with flake8 flake8 --max-line-length=120 --exclude=.venv,tests/output_validator.py .
 
             # - name: Check mypy
             #  run: uv run mypy --exclude '(\.venv|tests)' .
