@@ -44,7 +44,7 @@ lerobot-teleoperate \
   --teleop.type=so101_leader \
   --teleop.port=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B41532518-if00 \
   --teleop.id=magnus_leader \
-  --display_data=true
+  --display_data=false
 ```
 
 ## Record episodes
