@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Duplicate the DroidCam camera (/dev/video6) to /dev/video20 and /dev/video21,
 # so that two programs can read its image at the same time.
-# Usage: ./dup_droidcam.sh   (keep the terminal open, Ctrl+C to stop)
+# Usage: ./scripts/dup_droidcam.sh   (keep the terminal open, Ctrl+C to stop)
 # Run it again after every reboot. DroidCam must already be running.
 set -euo pipefail
 

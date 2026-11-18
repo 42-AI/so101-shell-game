@@ -17,7 +17,7 @@ import torch
 
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from trim_dataset import DEFAULT_KEYS  # noqa: E402
 
 

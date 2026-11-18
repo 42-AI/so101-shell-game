@@ -4,6 +4,26 @@ This project was made by *Zihang*, *Vanessa*, *Débora* and *Ralph* with *42 Art
 
 The goal is to make an **AI agent** that can do a given task, like moving objects with a robotic arm, and adapt the task to the environment.
 
+## Project structure
+
+```
+robotical/
+├── agent/            # LangGraph agent (graph.py) + graph picture
+├── robot/            # pick_and_place tool, RobotOneShot.py, RobotLauncher.py
+├── vision/           # camera, YOLO tracking, shell game, paths.py
+├── ui/               # Streamlit app
+├── assets/           # images (scene.jpg, assistant.png)
+│   └── videos/       # recorded videos for simulation + luigi.mp4
+├── models/           # YOLO weights: best.pt (CPU), best.engine (GPU), best.onnx
+├── scripts/          # camera / dataset helper scripts
+├── notebooks/        # magnus_commands.ipynb
+├── cache/calibration/
+└── recordings/       # game recordings (git-ignored)
+```
+
+In `.env`, a bare file name like `SIM_SHUFFLE_VIDEO=whichCup.mp4` is looked
+up in `assets/videos/`, and a model name like `best.pt` in `models/`.
+
 ## Requirements
 
 ### Venv

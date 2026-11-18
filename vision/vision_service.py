@@ -12,6 +12,8 @@ from scipy.optimize import linear_sum_assignment
 from ultralytics import YOLO
 
 from vision.camera import OpenCVCamera, StaticImageCamera, VideoFileCamera
+from vision.paths import MODELS_DIR, asset_path, video_path
+from vision.paths import model_path as resolve_model
 
 BALL_LABEL = "ball-magnus"
 CUP_LABEL = "cup"
@@ -283,7 +285,7 @@ class VisionService:
 class ObjectTracker:
     def __init__(
         self,
-        model_path: str = "best.pt",
+        model_path: str = str(MODELS_DIR / "best.pt"),
         imgsz: int = 640,
         device: Optional[str] = None,
     ) -> None:
@@ -387,7 +389,9 @@ def make_tracker(
 ) -> ObjectTracker:
     """`device` wins over `cpu`; None lets YOLO pick the GPU if any."""
     return ObjectTracker(
-        model_path=model_path or os.environ.get("DETECTOR_MODEL", "best.pt"),
+        model_path=resolve_model(
+            model_path or os.environ.get("DETECTOR_MODEL", "best.pt")
+        ),
         imgsz=int(os.environ.get("DETECTOR_IMGSZ", "640")),
         device=device or ("cpu" if cpu else None),
     )
@@ -395,9 +399,9 @@ def make_tracker(
 
 def make_camera(default_index: int | str):
     if path := os.environ.get("CAMERA_IMAGE_PATH"):
-        return StaticImageCamera(path)
+        return StaticImageCamera(asset_path(path))
     if path := os.environ.get("AGENT_VIDEO_FILE"):
-        return VideoFileCamera(path)
+        return VideoFileCamera(video_path(path))
     source = os.environ.get("AGENT_CAMERA", str(default_index))
     return OpenCVCamera(int(source) if source.isdigit() else source)
 

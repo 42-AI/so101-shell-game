@@ -18,7 +18,7 @@ SIMULATION = os.environ.get("SIMULATION", "0") == "1"
 # with the lerobot env's Python: LEROBOT_PYTHON, or else the Python next to
 # LEROBOT_ROLLOUT.
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROBOT_ONE_SHOT = os.path.join(REPO_DIR, "RobotOneShot.py")
+ROBOT_ONE_SHOT = os.path.join(REPO_DIR, "robot", "RobotOneShot.py")
 LEROBOT_PYTHON = os.path.expanduser(os.environ.get("LEROBOT_PYTHON", ""))
 LEROBOT_ROLLOUT = os.environ.get("LEROBOT_ROLLOUT", "lerobot-rollout")
 ROBOT_PORT = os.environ.get(

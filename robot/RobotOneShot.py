@@ -21,8 +21,8 @@ Run in the lerobot env, with the arm in its rest pose (it is the pose the
 robot returns to at the end):
 
     conda activate lerobot
-    python RobotOneShot.py --cup=left
-    python RobotOneShot.py --cup=right --after=1.5 --max_time=40
+    python robot/RobotOneShot.py --cup=left
+    python robot/RobotOneShot.py --cup=right --after=1.5 --max_time=40
 
 Any lerobot-rollout flag overrides the defaults below, e.g.
 --display_data=false to run without the Rerun viewer.

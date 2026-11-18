@@ -30,23 +30,25 @@ from vision.vision_service import (
     get_vision_service,
     make_tracker,
 )
+from vision.paths import RECORDINGS_DIR, model_path, video_path
 from config_argparse import args
 
 load_dotenv()
 
-SIM_SHUFFLE_VIDEO = os.environ.get("SIM_SHUFFLE_VIDEO", "whichCup.mp4")
+SIM_SHUFFLE_VIDEO = video_path(os.environ.get("SIM_SHUFFLE_VIDEO", "whichCup.mp4"))
 SIM_RESULT_VIDEOS = [
-    v.strip()
+    video_path(v.strip())
     for v in os.environ.get("SIM_RESULT_VIDEO", "result.mp4").split(",")
     if v.strip()
 ]
-SIM_DETECTOR_MODEL = os.environ.get("SIM_DETECTOR_MODEL", "best.pt")
-LIVE_DETECTOR_MODEL = os.environ.get("LIVE_DETECTOR_MODEL", "best.engine")
+SIM_DETECTOR_MODEL = model_path(os.environ.get("SIM_DETECTOR_MODEL", "best.pt"))
+LIVE_DETECTOR_MODEL = model_path(
+    os.environ.get("LIVE_DETECTOR_MODEL", "best.engine")
+)
 LIVE_DEVICE = os.environ.get("LIVE_DEVICE", "0")
 LIVE_SHUFFLE_TIMEOUT_S = float(os.environ.get("LIVE_SHUFFLE_TIMEOUT_S", "90"))
 LIFT_SETTLE_S = 1.0
 MIN_LIVE_FPS = 20.0
-RECORDINGS_DIR = "recordings"
 CUPS = ("left_cup", "middle_cup", "right_cup")
 MAX_MISSES_PER_CUP = 5
 
@@ -489,5 +491,5 @@ builder.add_edge("finish", END)
 graph = builder.compile().with_config(recursion_limit=100)
 
 if __name__ == "__main__":
-    path = "agent/robot_agent.png"
+    path = os.path.join(os.path.dirname(__file__), "robot_agent.png")
     graph.get_graph().draw_mermaid_png(output_file_path=path)

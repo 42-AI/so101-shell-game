@@ -1,7 +1,6 @@
 import html
 import io
 import sys
-from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -12,9 +11,9 @@ load_dotenv()
 
 from agent.graph import graph  # noqa: E402
 from robot.tools import SIMULATION  # noqa: E402
+from vision.paths import VIDEOS_DIR  # noqa: E402
 
 START_MESSAGE = "I'm done shuffling the cups, find the ball!"
-VIDEOS_DIR = Path(__file__).resolve().parent.parent
 VIDEO = VIDEOS_DIR / "luigi.mp4"
 
 st.set_page_config(

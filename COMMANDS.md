@@ -24,7 +24,7 @@ So that two programs can read the DroidCam image at the same time. Redo it after
 1. Start the copy (asks for the sudo password the first time; keep the terminal open, `Ctrl+C` to stop):
 
 ```bash
-./dup_droidcam.sh
+./scripts/dup_droidcam.sh
 ```
 
 2. Check (`q` closes a window):
@@ -183,7 +183,7 @@ done
 ~/miniforge3/envs/lerobot/bin/ffplay -fflags nobuffer -flags low_delay -framedrop
 -f v4l2 -input_format yuyv422 -video_size 640x480 -i /dev/video4
 
-sudo /usr/bin/python3 -I /home/rbalazs/Bureau/robotical/v4l2lb_add.py 20 21
+sudo /usr/bin/python3 -I scripts/v4l2lb_add.py 20 21
 
 ffmpeg -f v4l2 -input_format yuyv422 -video_size 1280x720 -framerate 30 -i /dev/video11 \
-  -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p video.mp4
+  -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p assets/videos/video.mp4

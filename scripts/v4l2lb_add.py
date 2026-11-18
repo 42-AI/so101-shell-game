@@ -2,7 +2,7 @@
 """Add v4l2loopback devices on the fly, without reloading the module
 (so without cutting DroidCam). Needs root and a module >= 0.13.
 
-Usage: sudo /usr/bin/python3 -I v4l2lb_add.py 20 21
+Usage: sudo /usr/bin/python3 -I scripts/v4l2lb_add.py 20 21
 (Ubuntu's v4l2loopback-ctl tool, version 0.12.7, has no `add` command)
 """
 import fcntl
