@@ -176,6 +176,42 @@ Recorded videos instead of the camera, the arm does not move (YOLO `best.pt` on 
 uv run streamlit run ui/app.py --server.headless true
 ```
 
+## Train the policy
+
+The final SmolVLA policy is fine-tuned from the step-40000 checkpoint of `smolvla_demotrim`, with image augmentation so it copes with changes in lighting and camera position:
+
+```bash
+lerobot-train \
+    --policy.path=outputs/train/smolvla_demotrim/checkpoints/040000/pretrained_model \
+    --policy.repo_id=rbalazs/smolvla_demotrim_aug \
+    --dataset.repo_id=rbalazs/SmolVLA_DemoDatasetTrim \
+    --rename_map='{"observation.images.front": "observation.images.camera1", "observation.images.iphone": "observation.images.camera2"}' \
+    --output_dir=outputs/train/smolvla_demotrim_aug \
+    --job_name=smolvla_demotrim_aug \
+    --steps=20000 \
+    --batch_size=32 \
+    --save_freq=2500 \
+    --policy.optimizer_lr=3e-5 \
+    --policy.scheduler_warmup_steps=500 \
+    --policy.scheduler_decay_steps=20000 \
+    --dataset.image_transforms.enable=true \
+    --dataset.image_transforms.max_num_transforms=3 \
+    --dataset.image_transforms.tfs='{
+        "brightness":  {"weight": 1.0, "type": "ColorJitter", "kwargs": {"brightness": [0.8, 1.2]}},
+        "contrast":    {"weight": 1.0, "type": "ColorJitter", "kwargs": {"contrast": [0.8, 1.25]}},
+        "saturation":  {"weight": 1.0, "type": "ColorJitter", "kwargs": {"saturation": [0.7, 1.3]}},
+        "color_temp":  {"weight": 2.0, "type": "PlanckianJitter", "kwargs": {"temperature": [5500, 7500]}},
+        "affine":      {"weight": 1.0, "type": "RandomAffine", "kwargs": {"degrees": [-4, 4], "translate": [0.06, 0.06], "scale": [0.92, 1.08]}},
+        "perspective": {"weight": 0.5, "type": "RandomPerspective", "kwargs": {"distortion_scale": 0.12, "p": 1.0}},
+        "shadow":      {"weight": 0.5, "type": "RandomShadow", "kwargs": {"opacity": [0.1, 0.35]}},
+        "patches":     {"weight": 0.5, "type": "GaussianPatchBrightness", "kwargs": {"num_patches": [1, 3], "factor_range": [0.7, 1.3]}},
+        "motion_blur": {"weight": 0.5, "type": "MotionBlur", "kwargs": {"kernel_size": [3, 7]}},
+        "sharpness":   {"weight": 0.5, "type": "SharpnessJitter", "kwargs": {"sharpness": [0.5, 1.5]}},
+        "identity":    {"weight": 1.0, "type": "Identity"}
+    }' \
+    --wandb.enable=true
+```
+
 ### Live
 
 Live camera and real arm (YOLO `best.engine` on an NVIDIA GPU):
