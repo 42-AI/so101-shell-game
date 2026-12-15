@@ -1,4 +1,4 @@
-# LeRobot SO100 
+# LeRobot SO101
 
 This project was made by *Zihang*, *Vanessa*, *Débora* and *Ralph* with *42 Artifical Intelligence*.
 
