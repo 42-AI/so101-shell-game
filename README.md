@@ -10,7 +10,6 @@ Magnus plays the shell game: it watches the cups being shuffled, guesses where t
 
 [![Magnus finds the ball under the middle cup](assets/demo.gif)](assets/demo.mp4)
 
-*Click the GIF to open the full-quality video ([`assets/demo.mp4`](assets/demo.mp4)).*
 
 ## Project structure
 
