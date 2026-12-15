@@ -57,28 +57,11 @@ pip install uv
 
 # Calibration
 
-## Find ports
-
-To find ports, run the following command:
-
-```bash
-lerobot-find-port
-```
-
-When you have the ports of the follower and the leader arms, you need to add access to them:
-
-```bash
-sudo chmod 666 /dev/ttyACM0
-sudo chmod 666 /dev/ttyACM1
-```
-
 On our setup:
 - **Leader** : `/dev/ttyACM0`
 - **Follower** : `/dev/ttyACM1`
 
 ## Run calibration
-
-And then you can run the calibration:
 
 ```bash
 lerobot-calibrate \
@@ -98,8 +81,6 @@ lerobot-calibrate \
 
 ## Teleoperate
 
-You can then run the teleoperation:
-
 ```bash
 lerobot-teleoperate \
     --robot.type=so100_follower \
@@ -112,30 +93,12 @@ lerobot-teleoperate \
 
 ## Record a dataset
 
-If `lerobot-record` is not available, install the dataset extra in your LeRobot env:
-
-```bash
-cd ~/lerobot
-pip install -e ".[feetech,dataset]"
-```
-
-Before recording, find your camera index:
-
-```bash
-lerobot-find-cameras opencv
-```
-
 On our setup there are two cameras: `/dev/video4` (Innomaker U20CAM-1080p, side view) and `/dev/video6` (DroidCam virtual camera, phone view). Both run at **640×480**.
 
 `/dev/video6` is a v4l2loopback device, so its format is fixed by the producer (the DroidCam OBS client), not by the consumer. `cap.set(CAP_PROP_FRAME_WIDTH, ...)` returns `True` but has no effect — to change the resolution, set the canvas in the DroidCam OBS client (Settings → Video → Base/Output resolution) instead.
 
-Log in to Hugging Face to upload the dataset:
 
-```bash
-hf auth login
-```
-
-Then record episodes by teleoperating the leader arm. Replace the task description with your own values:
+We record episodes by teleoperating the leader arm. Replace the task description with your own values:
 
 ```bash
 lerobot-record \
@@ -153,28 +116,7 @@ lerobot-record \
     --display_data=true
 ```
 
-During recording, use the keyboard:
-- **Right Arrow (`→`)** : save the episode and start the next one
-- **Left Arrow (`←`)** : delete the current episode and retry
-- **Escape (`ESC`)** : stop, encode videos, and upload
 
-# AI agent: the shell game
-
-Magnus watches you shuffle three cups, then lifts them one by one to find the ball.
-
-First, copy the configuration and fill in your `GROQ_API_KEY`:
-
-```bash
-cp .env.example .env
-```
-
-### Simulation
-
-Recorded videos instead of the camera, the arm does not move (YOLO `best.pt` on CPU):
-
-```bash
-uv run streamlit run ui/app.py --server.headless true
-```
 
 ## Train the policy
 
@@ -210,6 +152,24 @@ lerobot-train \
         "identity":    {"weight": 1.0, "type": "Identity"}
     }' \
     --wandb.enable=true
+```
+
+# AI agent: the shell game
+
+Magnus watches you shuffle three cups, then lifts them one by one to find the ball.
+
+First, copy the configuration and fill in your `GROQ_API_KEY`:
+
+```bash
+cp .env.example .env
+```
+
+### Simulation
+
+Recorded videos instead of the camera, the arm does not move (YOLO `best.pt` on CPU):
+
+```bash
+uv run streamlit run ui/app.py --server.headless true
 ```
 
 ### Live
