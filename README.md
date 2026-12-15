@@ -4,6 +4,14 @@ This project was made by *Zihang*, *Vanessa*, *Débora* and *Ralph* with *42 Art
 
 The goal is to make an **AI agent** that can do a given task, like moving objects with a robotic arm, and adapt the task to the environment.
 
+## Demo
+
+Magnus plays the shell game: it watches the cups being shuffled, guesses where the ball is, and lifts the right cup.
+
+[![Magnus finds the ball under the middle cup](assets/demo.gif)](assets/demo.mp4)
+
+*Click the GIF to open the full-quality video ([`assets/demo.mp4`](assets/demo.mp4)).*
+
 ## Project structure
 
 ```
@@ -12,7 +20,7 @@ robotical/
 ├── robot/            # pick_and_place tool, RobotOneShot.py, RobotLauncher.py
 ├── vision/           # camera, YOLO tracking, shell game, paths.py
 ├── ui/               # Streamlit app
-├── assets/           # images (scene.jpg, assistant.png)
+├── assets/           # images (scene.jpg, assistant.png) + demo.gif / demo.mp4
 │   └── videos/       # recorded videos for simulation + luigi.mp4
 ├── models/           # YOLO weights: best.pt (CPU), best.engine (GPU), best.onnx
 ├── scripts/          # camera / dataset helper scripts
